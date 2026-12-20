@@ -35,12 +35,11 @@ import { MemberPromosView } from './components/MemberPromosView';
 import { MemberReferralView } from './components/MemberReferralView';
 import { InfoModalType, PromoReferralModal } from './components/PromoReferralModal';
 import { SidebarDrawer } from './components/SidebarDrawer';
+import { EntryPopupsSequence } from './components/EntryPopupsSequence';
 import { SoulJackpotPromoSection } from './components/SoulJackpotPromoSection';
-import { SoulPromoVideoShowcase } from './components/SoulPromoVideoShowcase';
 import { DEFAULT_ADMIN_CONFIG } from './data/adminDefaults';
 import { CATEGORY_TABS, GAMES_CATALOG, UI_COPY } from './data/jaya9Data';
 import { toggleFavoriteGameId } from './utils/soulLobby';
-import { PromoVideoAction } from './utils/promoVideo';
 import {
   AgentApplication,
   BankAccountInfo,
@@ -565,10 +564,6 @@ export default function App() {
 
     if (subPanel) setProfileSubPanel(subPanel);
     setActiveMemberView(view);
-    if (view === 'deposit' && !hasShownDepositNotice) {
-      setHasShownDepositNotice(true);
-      setNoticeModal('important');
-    }
   };
 
   const handleDrawerSelect = (id: DrawerNavId) => {
@@ -603,24 +598,6 @@ export default function App() {
       setActiveMemberView('home');
       setActiveCategory('crash');
       setDrawerActiveNav('crash');
-    }
-  };
-
-  const handlePromoVideoAction = (action: PromoVideoAction) => {
-    closeGamePage();
-    if (action.type === 'deposit') {
-      openMemberView('deposit');
-      return;
-    }
-    if (action.type === 'category') {
-      setActiveMemberView('home');
-      setActiveCategory(action.category);
-      setDrawerActiveNav(action.category);
-      return;
-    }
-    const found = activeCatalog.find((g) => g.id === action.gameId);
-    if (found) {
-      openGamePage(found);
     }
   };
 
@@ -1093,17 +1070,25 @@ export default function App() {
 
   const isHomeLobby =
     !agentPageOpen && !sharePageOpen && !(session && activeMemberView !== 'home');
+  const isFullscreenMemberPage = Boolean(
+    session &&
+      (activeMemberView === 'deposit' ||
+        activeMemberView === 'withdraw' ||
+        activeMemberView === 'referral')
+  );
 
   return (
     <div
       className={`min-h-screen flex flex-col ${
-        isHomeLobby
+        isFullscreenMemberPage
+          ? 'bg-white text-[#111827]'
+          : isHomeLobby
           ? 'bg-gradient-to-b from-[#B9E2CA] via-[#A9D8BE] to-[#98CCA7] text-[#113D2B]'
           : 'bg-[#EEF7F1] text-[#113D2B]'
       }`}
     >
       {/* Dismissible Top Emerald App Download Bar matching Screenshots 1–4 */}
-      {showAppBanner && (
+      {showAppBanner && !isFullscreenMemberPage && (
         <div className="bg-gradient-to-r from-[#00A35A] via-[#00C26A] to-[#009A55] px-2.5 sm:px-4 h-13 flex items-center justify-between gap-2 shadow-sm">
           <div className="max-w-7xl mx-auto w-full flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -1145,6 +1130,7 @@ export default function App() {
       )}
 
       {/* Main Sticky Emerald Header matching Screenshots 1–4 */}
+      {!isFullscreenMemberPage && (
       <header className="sticky top-0 z-30 bg-gradient-to-r from-[#388E67] via-[#409A71] to-[#348561] text-white border-b-2 border-[#E6CA69]/55 shadow-[0_3px_14px_rgba(17,77,50,0.3)]">
         <div className="max-w-7xl mx-auto px-2.5 sm:px-5 h-12 md:h-14 flex items-center justify-between gap-2 md:gap-6">
           {/* Left: SOUL777 Metallic Wordmark */}
@@ -1283,6 +1269,7 @@ export default function App() {
           </div>
         </div>
       </header>
+      )}
 
       {/* Main Content Area: Agent Dashboard OR Company Share Page OR Dedicated Game Page OR Member Pages OR Public Lobby */}
       {agentPageOpen ? (
@@ -1451,6 +1438,8 @@ export default function App() {
           paymentNumbers={{
             Nagad: adminConfig.paymentNumbers.Nagad,
             bKash: adminConfig.paymentNumbers.bKash,
+            Rocket: adminConfig.paymentNumbers.Rocket,
+            Upay: adminConfig.paymentNumbers.Upay,
           }}
           nagadEnabled={adminConfig.nagadEnabled}
           minDeposit={adminConfig.minDeposit}
@@ -1458,6 +1447,7 @@ export default function App() {
           nagadBonusPercent={adminConfig.nagadBonusPercent}
           reloadBonusPercent={adminConfig.reloadBonusPercent}
           onModeChange={(nextMode) => setActiveMemberView(nextMode)}
+          onBack={() => openMemberView('home')}
           onOpenNotice={(t) => setNoticeModal(t)}
           onOpenChat={() => setChatOpenSignal((n) => n + 1)}
           onDepositSuccess={handleDepositSuccess}
@@ -1585,10 +1575,7 @@ export default function App() {
           </div>
 
           {/* Games Showcase Section */}
-          <section className="max-w-7xl mx-auto px-2 sm:px-4 pt-1.5 sm:pt-2.5">
-            {/* Autoplay Promotional Video Reel Directly Above the Games */}
-            <SoulPromoVideoShowcase language={language} onAction={handlePromoVideoAction} />
-
+          <section className="max-w-7xl mx-auto px-2 sm:px-4 pt-2 sm:pt-3">
             {/* Compact Search & Provider Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
               <div className="relative flex-1 max-w-[260px]">
@@ -1668,6 +1655,7 @@ export default function App() {
       )}
 
       {/* Signature 5-Tab Bottom Navigation Bar with Elevated Center Gold Deposit Button (Screenshots 1–4) */}
+      {!isFullscreenMemberPage && (
       <nav
         aria-label={language === 'bn' ? 'প্রধান নেভিগেশন বার' : 'Primary Bottom Navigation'}
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-gradient-to-b from-[#3E9A71] to-[#23704D] border-t border-white/35 shadow-[0_-6px_22px_rgba(12,56,36,0.35)] grid grid-cols-5 items-end pb-1.5 px-1"
@@ -1748,6 +1736,7 @@ export default function App() {
           </span>
         </button>
       </nav>
+      )}
 
       {/* Slide-out Navigation Drawer */}
       <SidebarDrawer
@@ -1783,10 +1772,6 @@ export default function App() {
             setAuthModal((prev) => ({ ...prev, open: false }));
             if (target && target !== 'home') {
               setActiveMemberView(target);
-              if (target === 'deposit' && !hasShownDepositNotice) {
-                setHasShownDepositNotice(true);
-                setNoticeModal('important');
-              }
             }
           }, 550);
         }}
@@ -1820,7 +1805,15 @@ export default function App() {
       />
 
       {/* Floating 24/7 Live Chat Support Widget */}
-      <LiveChatWidget language={language} externalOpenSignal={chatOpenSignal} />
+      {!isFullscreenMemberPage && (
+        <LiveChatWidget language={language} externalOpenSignal={chatOpenSignal} />
+      )}
+
+      {/* Entry Popup Sequence: Splash -> Announcement (ঘোষণা) -> App Download */}
+      <EntryPopupsSequence
+        language={language}
+        onOpenChat={() => setChatOpenSignal((n) => n + 1)}
+      />
     </div>
   );
 }

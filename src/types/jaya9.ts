@@ -115,7 +115,7 @@ export interface UserSession {
 export interface WalletTransaction {
   id: string;
   type: 'deposit' | 'withdraw' | 'voucher' | 'bonus';
-  channel: 'bKash' | 'Nagad' | 'Rocket' | 'Upay' | 'Voucher' | 'Bonus';
+  channel: 'bKash' | 'Nagad' | 'Rocket' | 'Upay' | 'USDT' | 'Voucher' | 'Bonus';
   subChannel?: 'PAYBANGLA (CASHOUT)' | 'BAJIPAY (CASHOUT)';
   amount: number;
   bonus: number;

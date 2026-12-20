@@ -1,35 +1,35 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  ArrowRight,
   Check,
   CheckCircle2,
-  Clock,
+  ChevronLeft,
+  ClipboardList,
   Copy,
-  RefreshCw,
+  Lock,
+  ShieldCheck,
   ThumbsUp,
+  User,
+  Wifi,
   X,
 } from 'lucide-react';
 import { Language, UserSession, WalletTransaction } from '../types/jaya9';
 import { MemberNoticeType } from './MemberNoticesModal';
-import {
-  BkashLogoSvg,
-  MemberFooterTrustRow,
-  NagadLogoSvg,
-  TakaChannelLogoSvg,
-} from './MemberPaymentBadges';
 
 interface MemberDepositViewProps {
   mode: 'deposit' | 'withdraw';
   language: Language;
   session: UserSession;
   preselectedBonus?: string;
-  paymentNumbers?: { Nagad: string; bKash: string };
+  paymentNumbers?: { Nagad: string; bKash: string; Rocket?: string; Upay?: string };
   nagadEnabled?: boolean;
   minDeposit?: number;
   minWithdraw?: number;
   nagadBonusPercent?: number;
   reloadBonusPercent?: number;
   onModeChange: (mode: 'deposit' | 'withdraw') => void;
+  onBack?: () => void;
   onOpenNotice: (type: MemberNoticeType) => void;
   onOpenChat: () => void;
   onDepositSuccess: (
@@ -46,115 +46,395 @@ interface MemberDepositViewProps {
   ) => void;
 }
 
-const DEPOSIT_PRESETS = [100, 300, 500, 1000, 5000, 10000];
+type DepositMethodId =
+  | 'send_nagad'
+  | 'send_bkash'
+  | 'nagad'
+  | 'bkash'
+  | 'rocket'
+  | 'upay'
+  | 'usdt';
+
+interface DepositMethodOption {
+  id: DepositMethodId;
+  label: string;
+  bonusText?: string;
+  channel: WalletTransaction['channel'];
+  brand: 'nagad' | 'bkash' | 'rocket' | 'upay' | 'usdt';
+  isSendMoney?: boolean;
+}
+
+const DEPOSIT_METHODS: DepositMethodOption[] = [
+  {
+    id: 'send_nagad',
+    label: 'Send Money Nagad',
+    bonusText: '+1.5%',
+    channel: 'Nagad',
+    brand: 'nagad',
+    isSendMoney: true,
+  },
+  {
+    id: 'send_bkash',
+    label: 'Send Money Bkash',
+    bonusText: '+1.5%',
+    channel: 'bKash',
+    brand: 'bkash',
+    isSendMoney: true,
+  },
+  { id: 'nagad', label: 'NAGAD', channel: 'Nagad', brand: 'nagad' },
+  { id: 'bkash', label: 'Bkash', channel: 'bKash', brand: 'bkash' },
+  { id: 'rocket', label: 'ROCKET', channel: 'Rocket', brand: 'rocket' },
+  { id: 'upay', label: 'UPAY', channel: 'Upay', brand: 'upay' },
+  { id: 'usdt', label: 'USDT', channel: 'USDT', brand: 'usdt' },
+];
+
+const DEPOSIT_AMOUNTS = [
+  100, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 20000, 30000, 50000,
+];
+
+const MethodIconBadge: React.FC<{ option: DepositMethodOption }> = ({ option }) => {
+  if (option.id === 'send_nagad') {
+    return (
+      <div className="w-11 h-11 rounded-md bg-gradient-to-b from-[#0E59D1] to-[#083B8E] text-white flex flex-col items-center justify-center shadow-xs px-1">
+        <div className="w-5 h-5 rounded-full bg-gradient-to-br from-[#F97316] to-[#DC2626] flex items-center justify-center text-[10px] font-black leading-none border border-white/60">
+          ন
+        </div>
+        <span className="text-[6px] font-bold leading-tight mt-0.5 whitespace-nowrap">
+          Send Money
+        </span>
+      </div>
+    );
+  }
+  if (option.id === 'send_bkash') {
+    return (
+      <div className="w-11 h-11 rounded-md bg-gradient-to-b from-[#D81B60] to-[#9C0F43] text-white flex flex-col items-center justify-center shadow-xs px-1">
+        <svg viewBox="0 0 24 24" className="w-5 h-5 fill-white" aria-hidden="true">
+          <path d="M12 3L4 14l8-2.5L20 14 12 3zm0 11l-4 7 4-2.5 4 2.5-4-7z" />
+        </svg>
+        <span className="text-[6px] font-bold leading-tight mt-0.5 whitespace-nowrap">
+          Send Money
+        </span>
+      </div>
+    );
+  }
+  if (option.brand === 'nagad') {
+    return (
+      <div className="flex flex-col items-center justify-center">
+        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#F59E0B] via-[#EA580C] to-[#DC2626] flex items-center justify-center text-white font-black text-base shadow-xs">
+          ন
+        </div>
+        <span className="text-[10px] font-extrabold text-[#DC2626] leading-tight">নগদ</span>
+      </div>
+    );
+  }
+  if (option.brand === 'bkash') {
+    return (
+      <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#F43F5E] to-[#E2136E] text-white flex flex-col items-center justify-center shadow-xs">
+        <svg viewBox="0 0 24 24" className="w-5.5 h-5.5 fill-white" aria-hidden="true">
+          <path d="M13 3L5 14l6-1.5L19 13l-6-10zm-1 10.5L9 21l6-5-3-2.5z" />
+        </svg>
+        <span className="text-[5.5px] font-bold opacity-95 -mt-0.5">bKash</span>
+      </div>
+    );
+  }
+  if (option.brand === 'rocket') {
+    return (
+      <div className="w-11 h-11 rounded-md bg-[#8C1584] text-white flex flex-col items-center justify-center shadow-xs px-1">
+        <span className="text-[7px] font-black tracking-tight leading-none">ROCKET</span>
+        <span className="text-[11px] font-extrabold leading-tight mt-0.5">রকেট</span>
+      </div>
+    );
+  }
+  if (option.brand === 'upay') {
+    return (
+      <div className="flex flex-col items-center justify-center">
+        <div className="w-8 h-8 rounded-full bg-[#FFE11B] flex items-center justify-center font-black text-lg text-[#0B5AA8] border border-[#0B5AA8]/20">
+          u
+        </div>
+        <span className="text-[10px] font-extrabold text-[#0B5AA8] leading-tight">উপায়</span>
+      </div>
+    );
+  }
+  return (
+    <div className="w-11 h-11 rounded-full bg-[#26A17B] text-white flex items-center justify-center shadow-xs font-display font-black text-2xl leading-none">
+      ₮
+    </div>
+  );
+};
+
+const ProcessGuideStrip: React.FC<{ option: DepositMethodOption; language: Language }> = ({
+  option,
+  language,
+}) => {
+  const accent =
+    option.brand === 'bkash'
+      ? '#E2136E'
+      : option.brand === 'rocket'
+      ? '#8C1584'
+      : option.brand === 'upay'
+      ? '#0B5AA8'
+      : option.brand === 'usdt'
+      ? '#26A17B'
+      : '#EA580C';
+
+  const brandNameBn =
+    option.brand === 'bkash'
+      ? 'বিকাশ (bKash)'
+      : option.brand === 'rocket'
+      ? 'রকেট (Rocket)'
+      : option.brand === 'upay'
+      ? 'উপায় (Upay)'
+      : option.brand === 'usdt'
+      ? 'ইউএসডিটি (USDT)'
+      : 'নগদ (Nagad)';
+
+  const stepsBn = [
+    `${brandNameBn} অ্যাপ খুলুন এবং PIN দিয়ে লগইন করুন`,
+    '“Send Money” নির্বাচন করুন',
+    'প্রাপকের নম্বর দিন',
+    'টাকার পরিমাণ লিখুন',
+    'তথ্য যাচাই করুন এবং PIN দিন',
+    'টাকা পাঠাতে বাটনটি হোল্ড করুন',
+  ];
+  const stepsEn = [
+    'Open app & log in with PIN',
+    'Tap "Send Money"',
+    'Enter wallet number',
+    'Type amount',
+    'Verify info & PIN',
+    'Hold button to send',
+  ];
+
+  const steps = language === 'bn' ? stepsBn : stepsEn;
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-xs">
+      <div className="px-2.5 pt-2.5 pb-1.5 text-center">
+        <h3 className="text-[13px] font-extrabold" style={{ color: '#657C16' }}>
+          {language === 'bn'
+            ? `${brandNameBn} সেন্ড মানি (Send Money) প্রসেস`
+            : `${option.label} Process Guide`}
+        </h3>
+      </div>
+
+      {/* 6 Mini-Phone Steps */}
+      <div className="grid grid-cols-6 gap-1 px-1.5 pb-2 relative">
+        {steps.map((text, idx) => (
+          <div key={idx} className="relative flex flex-col items-center gap-1 min-w-0">
+            <span className="w-4 h-4 rounded-full bg-[#4C1D95] text-white text-[9px] font-black flex items-center justify-center shadow-xs">
+              {idx + 1}
+            </span>
+            <p className="text-[6.2px] font-bold text-[#1F2937] text-center leading-[1.18] min-h-[22px] line-clamp-3">
+              {text}
+            </p>
+            {/* Tiny Phone Frame */}
+            <div className="relative w-full aspect-[9/16] rounded-[5px] border border-slate-700 bg-white p-0.5 flex flex-col justify-between overflow-hidden">
+              <div
+                className="w-full h-1.5 rounded-[2px]"
+                style={{ backgroundColor: accent, opacity: idx === 1 ? 1 : 0.85 }}
+              />
+              {idx === 0 && (
+                <div className="flex-1 flex flex-col items-center justify-center gap-0.5">
+                  <div className="w-3 h-3 rounded-full" style={{ backgroundColor: accent }} />
+                  <div className="w-4/5 h-1 rounded border border-amber-400 bg-amber-50" />
+                </div>
+              )}
+              {idx === 1 && (
+                <div className="flex-1 grid grid-cols-2 gap-0.5 p-0.5">
+                  <div
+                    className="rounded-[2px] border"
+                    style={{ backgroundColor: `${accent}30`, borderColor: '#2563EB' }}
+                  />
+                  <div className="rounded-[2px] bg-slate-200" />
+                  <div className="rounded-[2px] bg-slate-200" />
+                  <div className="rounded-[2px] bg-slate-200" />
+                </div>
+              )}
+              {idx === 2 && (
+                <div className="flex-1 flex flex-col justify-center gap-0.5 px-0.5">
+                  <div className="w-full h-1.5 rounded-[1px] border border-blue-600 bg-amber-50" />
+                  <div className="w-3/4 h-1 bg-slate-200 rounded-full" />
+                  <div className="w-1/2 h-1 bg-slate-200 rounded-full" />
+                </div>
+              )}
+              {idx === 3 && (
+                <div className="flex-1 flex flex-col items-center justify-center gap-0.5 px-0.5">
+                  <div className="w-full h-2 rounded-[1px] border border-amber-400 bg-amber-50 text-[5px] flex items-center justify-center font-bold text-slate-700">
+                    ৳
+                  </div>
+                  <div className="w-2/3 h-1 rounded-full" style={{ backgroundColor: accent }} />
+                </div>
+              )}
+              {idx === 4 && (
+                <div className="flex-1 flex flex-col justify-center gap-0.5 px-0.5">
+                  <div className="w-full h-1 bg-slate-200 rounded-full" />
+                  <div className="w-full h-1.5 rounded-[1px] border border-indigo-600 flex items-center justify-center text-[4px] font-black tracking-widest">
+                    ••••
+                  </div>
+                </div>
+              )}
+              {idx === 5 && (
+                <div className="flex-1 flex flex-col items-center justify-center">
+                  <div
+                    className="w-4.5 h-4.5 rounded-full border-2 border-blue-500 flex items-center justify-center"
+                    style={{ backgroundColor: `${accent}25` }}
+                  >
+                    <Check className="w-2.5 h-2.5" style={{ color: accent }} />
+                  </div>
+                </div>
+              )}
+              <div className="w-1/2 h-[1px] bg-slate-300 mx-auto rounded-full" />
+            </div>
+            {idx < 5 && (
+              <ArrowRight className="w-2.5 h-2.5 text-[#4C1D95] absolute -right-1 top-[56%] z-10 pointer-events-none" />
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Bottom Important Notes Purple Strip */}
+      <div className="bg-[#F5F3FF] border-t border-purple-100 px-2 py-1.5 flex items-center gap-2 text-[7px] font-bold text-[#3B0764] overflow-x-auto no-scrollbar">
+        <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#4C1D95] text-white text-[7px]">
+          {language === 'bn' ? 'গুরুত্বপূর্ণ বিষয়' : 'Note'}
+        </span>
+        <span className="shrink-0 flex items-center gap-0.5">
+          <User className="w-2.5 h-2.5 text-[#6D28D9]" />
+          {language === 'bn' ? 'সঠিক নম্বর দিন' : 'Valid number'}
+        </span>
+        <span className="shrink-0 flex items-center gap-0.5">
+          <Lock className="w-2.5 h-2.5 text-[#6D28D9]" />
+          {language === 'bn' ? 'PIN বলবেন না' : 'No PIN share'}
+        </span>
+        <span className="shrink-0 flex items-center gap-0.5">
+          <ShieldCheck className="w-2.5 h-2.5 text-[#6D28D9]" />
+          {language === 'bn' ? 'তথ্য যাচাই করুন' : 'Verify info'}
+        </span>
+        <span className="shrink-0 flex items-center gap-0.5">
+          <Wifi className="w-2.5 h-2.5 text-[#6D28D9]" />
+          {language === 'bn' ? 'ইন্টারনেট নিশ্চিত করুন' : 'Active net'}
+        </span>
+      </div>
+    </div>
+  );
+};
+
+const TreasureChestSvg: React.FC = () => (
+  <svg viewBox="0 0 80 64" className="w-16 h-13" aria-hidden="true">
+    <ellipse cx="40" cy="57" rx="30" ry="5" fill="#FDE68A" opacity="0.7" />
+    {/* Coins spilling */}
+    <circle cx="17" cy="52" r="5" fill="#F59E0B" stroke="#FEF08A" strokeWidth="1" />
+    <circle cx="62" cy="53" r="4.5" fill="#FACC15" stroke="#FFFBEB" strokeWidth="1" />
+    <circle cx="54" cy="55" r="4" fill="#EA580C" />
+    {/* Chest base */}
+    <rect x="18" y="30" width="44" height="25" rx="4" fill="#B91C1C" stroke="#F59E0B" strokeWidth="2.5" />
+    {/* Open lid */}
+    <path d="M16 30 L22 14 H58 L64 30 Z" fill="#DC2626" stroke="#FBBF24" strokeWidth="2.5" strokeLinejoin="round" />
+    {/* Glowing gold inside */}
+    <ellipse cx="40" cy="29" rx="18" ry="5" fill="#FDE047" />
+    {/* Lock clasp */}
+    <rect x="35" y="29" width="10" height="10" rx="2" fill="#FACC15" stroke="#92400E" strokeWidth="1.5" />
+  </svg>
+);
 
 export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
   mode,
   language,
   session,
   preselectedBonus,
-  paymentNumbers = { Nagad: '', bKash: '01884267928' },
-  nagadEnabled = false,
+  paymentNumbers = {
+    Nagad: '',
+    bKash: '01884267928',
+    Rocket: '01977-331144',
+    Upay: '01666-774420',
+  },
   minDeposit = 100,
   minWithdraw = 100,
-  nagadBonusPercent = 3,
-  reloadBonusPercent = 9,
   onModeChange,
-  onOpenNotice,
+  onBack,
   onOpenChat,
   onDepositSuccess,
   onWithdrawSuccess,
 }) => {
-  const AGENT_NUMBERS = paymentNumbers;
-  const [method, setMethod] = useState<'Nagad' | 'bKash'>(
-    nagadEnabled && session.bankAccount?.method === 'Nagad' ? 'Nagad' : 'bKash'
+  const [selectedMethodId, setSelectedMethodId] = useState<DepositMethodId>('send_nagad');
+  const [amountInput, setAmountInput] = useState<string>('');
+  const [promoChoice, setPromoChoice] = useState<'welcome' | 'none'>(
+    preselectedBonus && preselectedBonus !== 'none' ? 'welcome' : 'none'
   );
-  const [channel, setChannel] = useState<'PAYBANGLA (CASHOUT)' | 'BAJIPAY (CASHOUT)'>(
-    'PAYBANGLA (CASHOUT)'
-  );
-  const [amountInput, setAmountInput] = useState<string>(String(minDeposit));
-  const [selectedBonus, setSelectedBonus] = useState<string>(preselectedBonus || 'none');
+  const [confirmStepOpen, setConfirmStepOpen] = useState(false);
   const [trxId, setTrxId] = useState('');
+  const [withdrawChannel, setWithdrawChannel] = useState<'bKash' | 'Nagad' | 'Rocket' | 'Upay'>(
+    'bKash'
+  );
   const [withdrawPhone, setWithdrawPhone] = useState<string>(
     session.bankAccount?.number || session.phone || '01700000000'
   );
-  const [copiedAgent, setCopiedAgent] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(
-    null
-  );
+  const [copiedNum, setCopiedNum] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
-    if (preselectedBonus) {
-      setSelectedBonus(preselectedBonus);
+    if (preselectedBonus && preselectedBonus !== 'none') {
+      setPromoChoice('welcome');
     }
   }, [preselectedBonus]);
 
-  useEffect(() => {
-    if (!nagadEnabled && method === 'Nagad') {
-      setMethod('bKash');
-    }
-  }, [nagadEnabled, method]);
-
+  const activeMethod =
+    DEPOSIT_METHODS.find((m) => m.id === selectedMethodId) || DEPOSIT_METHODS[0];
   const numericAmount = Math.max(0, Number(amountInput) || 0);
-  const nagadRate = nagadBonusPercent / 100;
-  const dailyRate = (nagadBonusPercent + reloadBonusPercent) / 100;
+  const isAmountValid = numericAmount >= minDeposit && numericAmount <= 50000;
 
-  const bonusRate =
-    selectedBonus === 'welcome350'
-      ? 3.5
-      : selectedBonus === 'daily12'
-      ? dailyRate
-      : selectedBonus === 'slot9'
-      ? reloadBonusPercent / 100
-      : method === 'Nagad' || channel === 'PAYBANGLA (CASHOUT)' || channel === 'BAJIPAY (CASHOUT)'
-      ? nagadRate
-      : 0;
+  const methodBonusRate = activeMethod.bonusText ? 0.015 : 0;
+  const promoBonusAmount =
+    promoChoice === 'welcome' && isAmountValid ? Math.min(3888, Math.round(numericAmount * 0.5)) : 0;
+  const totalBonus = Math.round(numericAmount * methodBonusRate) + promoBonusAmount;
 
-  const bonusAmount =
-    selectedBonus === 'none'
-      ? method === 'Nagad'
-        ? Math.round(numericAmount * nagadRate)
-        : 0
-      : Math.round(numericAmount * bonusRate);
-
-  const handleRefreshWallet = () => {
-    setIsRefreshing(true);
-    window.setTimeout(() => setIsRefreshing(false), 600);
+  const getOfficialNumber = (option: DepositMethodOption) => {
+    if (option.brand === 'bkash') return paymentNumbers.bKash || '01884267928';
+    if (option.brand === 'nagad') return paymentNumbers.Nagad || '';
+    if (option.brand === 'rocket') return paymentNumbers.Rocket || '01977-331144';
+    if (option.brand === 'upay') return paymentNumbers.Upay || '01666-774420';
+    return 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE';
   };
 
-  const handleCopyAgent = () => {
-    const num = AGENT_NUMBERS[method];
+  const officialNumber = getOfficialNumber(activeMethod);
+
+  const handleCopyNumber = () => {
+    if (!officialNumber) return;
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(num).catch(() => {});
+      navigator.clipboard.writeText(officialNumber).catch(() => {});
     }
-    setCopiedAgent(true);
-    window.setTimeout(() => setCopiedAgent(false), 1800);
+    setCopiedNum(true);
+    window.setTimeout(() => setCopiedNum(false), 1800);
   };
 
-  const handleDepositSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleNextStep = () => {
     setFeedback(null);
-    if (numericAmount < minDeposit) {
+    if (!isAmountValid) {
       setFeedback({
         type: 'err',
         text:
           language === 'bn'
-            ? `সর্বনিম্ন আমানত ${minDeposit} টাকা।`
-            : `Minimum deposit amount is ৳${minDeposit}.`,
+            ? `অনুগ্রহ করে ৳${minDeposit} থেকে ৳৫০,০০০ এর মধ্যে পরিমাণ লিখুন।`
+            : `Please enter an amount between ৳${minDeposit} and ৳50,000.`,
       });
       return;
     }
-    const finalTrx =
-      trxId.trim() || `PB${Math.floor(1000000 + Math.random() * 8999999)}`;
-    onDepositSuccess(numericAmount, bonusAmount, method, finalTrx, channel);
+    setConfirmStepOpen(true);
+  };
+
+  const handleConfirmDeposit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    const finalTrx = trxId.trim() || `TRX${Math.floor(1000000 + Math.random() * 8999999)}`;
+    onDepositSuccess(numericAmount, totalBonus, activeMethod.channel, finalTrx);
     setTrxId('');
+    setConfirmStepOpen(false);
+    setAmountInput('');
     setFeedback({
       type: 'ok',
       text:
         language === 'bn'
-          ? `${method} (${channel}) মাধ্যমে ৳${numericAmount.toLocaleString()} + ৳${bonusAmount.toLocaleString()} বোনাস জমা অনুরোধ সম্পন্ন হয়েছে!`
-          : `৳${numericAmount.toLocaleString()} + ৳${bonusAmount.toLocaleString()} deposit submitted via ${method}!`,
+          ? `${activeMethod.label}-এ ৳${numericAmount.toLocaleString()} জমা অনুরোধ সফল হয়েছে! (TrxID: ${finalTrx})`
+          : `Deposit of ৳${numericAmount.toLocaleString()} via ${activeMethod.label} submitted!`,
     });
   };
 
@@ -166,7 +446,7 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
         type: 'err',
         text:
           language === 'bn'
-            ? `সর্বনিম্ন উত্তোলন ${minWithdraw} টাকা।`
+            ? `সর্বনিম্ন উত্তোলন ৳${minWithdraw}।`
             : `Minimum withdrawal is ৳${minWithdraw}.`,
       });
       return;
@@ -176,439 +456,483 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
         type: 'err',
         text:
           language === 'bn'
-            ? 'আপনার প্রধান ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই।'
-            : 'Insufficient Main Wallet balance.',
+            ? 'আপনার ব্যালেন্স পর্যাপ্ত নয়।'
+            : 'Insufficient wallet balance.',
       });
       return;
     }
-    if (!withdrawPhone.trim() || withdrawPhone.trim().length < 11) {
-      setFeedback({
-        type: 'err',
-        text:
-          language === 'bn'
-            ? 'সঠিক ১১ সংখ্যার মোবাইল নম্বর লিখুন।'
-            : 'Enter a valid 11-digit mobile number.',
-      });
-      return;
-    }
-    onWithdrawSuccess(numericAmount, method, withdrawPhone.trim());
+    onWithdrawSuccess(numericAmount, withdrawChannel, withdrawPhone.trim());
     setFeedback({
       type: 'ok',
       text:
         language === 'bn'
-          ? `${method} (${withdrawPhone.trim()}) নম্বরে ৳${numericAmount.toLocaleString()} উত্তোলন সফল হয়েছে!`
-          : `Withdrawal of ৳${numericAmount.toLocaleString()} to ${method} submitted!`,
+          ? `${withdrawChannel} (${withdrawPhone.trim()}) নম্বরে ৳${numericAmount.toLocaleString()} উত্তোলন অনুরোধ পাঠানো হয়েছে!`
+          : `Withdrawal of ৳${numericAmount.toLocaleString()} submitted!`,
     });
   };
 
   return (
-    <div className="bg-[#F4F5F7] min-h-[calc(100vh-140px)] pb-20">
-      {/* Top Indigo Wallet Header Block matching Screenshot 1 & 4 */}
-      <div className="bg-[#18237D] text-white px-3 pt-2.5 pb-4 shadow-md">
-        <div className="max-w-xl mx-auto space-y-3">
-          {/* Deposit / Withdraw Segmented Bar */}
-          <div className="grid grid-cols-2 rounded-sm overflow-hidden shadow-xs">
-            <button
-              type="button"
-              onClick={() => {
-                onModeChange('deposit');
-                setFeedback(null);
-              }}
-              className={`py-2.5 font-bold text-sm transition-colors ${
-                mode === 'deposit'
-                  ? 'bg-[#ED6E0A] text-white'
-                  : 'bg-[#483E9E] text-white/90 hover:bg-[#5248b0]'
-              }`}
-            >
-              {language === 'bn' ? 'আমানত' : 'Deposit'}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onModeChange('withdraw');
-                setFeedback(null);
-              }}
-              className={`py-2.5 font-bold text-sm transition-colors ${
-                mode === 'withdraw'
-                  ? 'bg-[#ED6E0A] text-white'
-                  : 'bg-[#483E9E] text-white/90 hover:bg-[#5248b0]'
-              }`}
-            >
-              {language === 'bn' ? 'উত্তোলন' : 'Withdraw'}
-            </button>
-          </div>
-
-          {/* Main Wallet Row */}
-          <div className="pt-1 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-white/95">
-                {language === 'bn' ? 'প্রধান ওয়ালেট' : 'Main Wallet'}
-              </span>
-              <button
-                type="button"
-                onClick={handleRefreshWallet}
-                aria-label="Refresh wallet"
-                className="w-7 h-7 rounded-full flex items-center justify-center text-[#F97316] hover:bg-white/10 transition-colors"
-              >
-                <RefreshCw
-                  className={`w-4 h-4 stroke-[2.5] ${isRefreshing ? 'animate-spin' : ''}`}
-                />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onOpenNotice('important')}
-                className="px-2 py-1 rounded bg-white/12 hover:bg-white/20 text-[11px] font-semibold flex items-center gap-1 text-amber-200"
-              >
-                <AlertCircle className="w-3 h-3" />
-                <span>{language === 'bn' ? 'নোটিশ' : 'Notice'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenNotice('schedule')}
-                className="px-2 py-1 rounded bg-white/12 hover:bg-white/20 text-[11px] font-semibold flex items-center gap-1 text-sky-200"
-              >
-                <Clock className="w-3 h-3" />
-                <span>{language === 'bn' ? 'সময়সূচী' : 'Schedule'}</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="text-right font-display font-bold text-2xl sm:text-3xl tracking-tight tabular-nums">
-            ৳ {session.balance.toFixed(2)}
-          </div>
-        </div>
-      </div>
-
-      {/* White Form Card Body matching Screenshot 1 & 4 */}
-      <form
-        onSubmit={mode === 'deposit' ? handleDepositSubmit : handleWithdrawSubmit}
-        className="max-w-xl mx-auto bg-white px-3.5 sm:px-5 pt-4 pb-6 space-y-5 shadow-xs"
-      >
-        {/* Payment Method */}
-        <div>
-          <div className="border-l-4 border-[#18237D] pl-2.5 pb-1.5 mb-3 border-b border-slate-300/80">
-            <h2 className="text-[15px] font-medium text-[#1E2235]">
-              {mode === 'deposit'
-                ? language === 'bn'
-                  ? 'মূল্য পরিশোধ পদ্ধতি'
-                  : 'Payment Method'
-                : language === 'bn'
-                ? 'উত্তোলন পদ্ধতি'
-                : 'Withdraw Method'}
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2.5">
-            {/* NAGAD Card */}
-            <button
-              type="button"
-              disabled={!nagadEnabled}
-              onClick={() => {
-                if (nagadEnabled) setMethod('Nagad');
-              }}
-              className={`relative rounded-md px-2 py-3 flex flex-col items-center justify-center gap-1 transition-all border ${
-                !nagadEnabled
-                  ? 'bg-slate-100 text-slate-400 border-slate-200 opacity-65 cursor-not-allowed'
-                  : method === 'Nagad'
-                  ? 'bg-[#16227A] text-white border-[#16227A] shadow-sm'
-                  : 'bg-[#E5E7EB] text-[#1F2937] border-slate-300 hover:bg-slate-200'
-              }`}
-            >
-              {nagadEnabled ? (
-                <>
-                  <span className="absolute -top-1.5 -left-1 w-5 h-5 rounded bg-[#ED6E0A] text-white flex items-center justify-center shadow-xs">
-                    <ThumbsUp className="w-3 h-3 fill-white" />
-                  </span>
-                  <span className="absolute -top-2 right-0.5 px-1.5 py-[1px] rounded bg-[#ED6E0A] text-white font-display font-bold text-[10px]">
-                    + 3.0 %
-                  </span>
-                </>
-              ) : (
-                <span className="absolute -top-2 right-0.5 px-1.5 py-[1px] rounded bg-slate-600 text-white font-bold text-[9px]">
-                  {language === 'bn' ? 'আপাতত বন্ধ' : 'Closed'}
-                </span>
-              )}
-              <NagadLogoSvg className={`w-8 h-8 ${!nagadEnabled ? 'grayscale' : ''}`} />
-              <span className={`text-[11px] font-bold leading-none ${!nagadEnabled ? 'text-slate-400' : 'text-[#F97316]'}`}>
-                নগদ
-              </span>
-              <span className="text-xs font-display font-bold tracking-wide">NAGAD</span>
-            </button>
-
-            {/* BKASH Card */}
-            <button
-              type="button"
-              onClick={() => setMethod('bKash')}
-              className={`relative rounded-md px-2 py-3 flex flex-col items-center justify-center gap-1 transition-all border ${
-                method === 'bKash'
-                  ? 'bg-[#16227A] text-white border-[#16227A] shadow-sm'
-                  : 'bg-[#E5E7EB] text-[#1F2937] border-slate-300 hover:bg-slate-200'
-              }`}
-            >
-              <span className="absolute -top-1.5 -left-1 w-5 h-5 rounded bg-[#ED6E0A] text-white flex items-center justify-center shadow-xs">
-                <ThumbsUp className="w-3 h-3 fill-white" />
-              </span>
-              <BkashLogoSvg className="w-8 h-8" />
-              <span
-                className={`text-[11px] font-semibold leading-none ${
-                  method === 'bKash' ? 'text-pink-300' : 'text-[#374151]'
-                }`}
-              >
-                bKash
-              </span>
-              <span className="text-xs font-display font-bold tracking-wide">BKASH</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Deposit / Withdraw Channel */}
-        <div>
-          <div className="border-l-4 border-[#18237D] pl-2.5 pb-1.5 mb-3 border-b border-slate-300/80">
-            <h2 className="text-[15px] font-medium text-[#1E2235]">
-              {mode === 'deposit'
-                ? language === 'bn'
-                  ? 'আমানত চ্যানেল'
-                  : 'Deposit Channel'
-                : language === 'bn'
-                ? 'উত্তোলন চ্যানেল'
-                : 'Withdraw Channel'}
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 max-w-md">
-            {(['PAYBANGLA (CASHOUT)', 'BAJIPAY (CASHOUT)'] as const).map((ch) => {
-              const active = channel === ch;
-              const shortLabel = ch.replace(' (CASHOUT)', '');
-              return (
-                <button
-                  key={ch}
-                  type="button"
-                  onClick={() => setChannel(ch)}
-                  className={`relative rounded-md px-2.5 py-2.5 flex items-center gap-2 transition-all border text-left ${
-                    active
-                      ? 'bg-[#16227A] text-white border-[#16227A] shadow-sm'
-                      : 'bg-[#E5E7EB] text-[#1F2937] border-slate-300 hover:bg-slate-200'
-                  }`}
-                >
-                  <span className="absolute -top-1.5 -left-1 w-5 h-5 rounded bg-[#ED6E0A] text-white flex items-center justify-center shadow-xs">
-                    <ThumbsUp className="w-3 h-3 fill-white" />
-                  </span>
-                  <span className="absolute -top-2 right-0.5 px-1.5 py-[1px] rounded bg-[#ED6E0A] text-white font-display font-bold text-[10px]">
-                    + 3.0 %
-                  </span>
-                  <TakaChannelLogoSvg className="w-7 h-7" />
-                  <div className="leading-tight min-w-0">
-                    <div className="text-[11px] font-display font-bold truncate">
-                      {shortLabel}
-                    </div>
-                    <div className="text-[10px] font-medium opacity-90">(CASHOUT)</div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Agent Number Verification Strip for Deposit OR Receiver Input for Withdraw */}
-        {mode === 'deposit' ? (
-          <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2.5">
-              {method === 'Nagad' ? (
-                <NagadLogoSvg className="w-8 h-8" />
-              ) : (
-                <BkashLogoSvg className="w-8 h-8" />
-              )}
-              <div>
-                <span className="text-slate-500">
-                  {method} ({channel.split(' ')[0]}){' '}
-                  {language === 'bn' ? 'অফিসিয়াল নম্বর:' : 'Official Number:'}
-                </span>
-                <div className="font-display font-bold text-sm text-[#16227A] tabular-nums">
-                  {AGENT_NUMBERS[method]}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleCopyAgent}
-                className="px-2.5 py-1.5 rounded bg-[#16227A] text-white font-semibold flex items-center gap-1"
-              >
-                {copiedAgent ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedAgent ? (language === 'bn' ? 'কপি হয়েছে' : 'Copied') : (language === 'bn' ? 'কপি' : 'Copy')}</span>
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-              {language === 'bn'
-                ? `${method} ব্যক্তিগত নম্বর (উত্তোলন)`
-                : `${method} Personal Number`}
-            </label>
-            <input
-              type="tel"
-              value={withdrawPhone}
-              onChange={(e) => setWithdrawPhone(e.target.value)}
-              placeholder="017XXXXXXXX"
-              className="w-full px-3 py-2.5 rounded border border-slate-300 text-sm font-display font-bold tabular-nums focus:outline-none focus:border-[#16227A]"
-            />
-          </div>
-        )}
-
-        {/* Amount Section */}
-        <div>
-          <div className="border-l-4 border-[#18237D] pl-2.5 pb-1.5 mb-3 border-b border-slate-300/80 flex items-center justify-between">
-            <h2 className="text-[15px] font-medium text-[#1E2235]">
-              {language === 'bn' ? 'পরিমাণ' : 'Amount'}
-            </h2>
-            <span className="text-[11px] text-slate-500">
-              ৳ {mode === 'deposit' ? minDeposit : minWithdraw} - ৳ 25,000
-            </span>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2.5 mb-3">
-            {DEPOSIT_PRESETS.map((amt) => {
-              const isSelected = numericAmount === amt;
-              return (
-                <button
-                  key={amt}
-                  type="button"
-                  onClick={() => setAmountInput(String(amt))}
-                  className={`py-2.5 rounded text-sm font-display font-bold tabular-nums transition-colors ${
-                    isSelected
-                      ? 'bg-[#16227A] text-white shadow-xs'
-                      : 'bg-[#E5E7EB] text-[#1F2937] hover:bg-slate-300'
-                  }`}
-                >
-                  {amt}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Underlined Amount Input with Clear X */}
-          <div className="flex items-center border-b border-slate-400 py-2 gap-2">
-            <span className="text-emerald-600 font-bold text-base">৳</span>
-            <input
-              type="number"
-              min={mode === 'deposit' ? minDeposit : minWithdraw}
-              max={50000}
-              value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
-              className="flex-1 bg-transparent text-base font-display font-bold text-[#1E2235] tabular-nums focus:outline-none"
-            />
-            {amountInput && (
-              <button
-                type="button"
-                onClick={() => setAmountInput('')}
-                aria-label="Clear amount"
-                className="p-1 text-slate-500 hover:text-slate-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* TrxID input for Deposit */}
-        {mode === 'deposit' && (
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">
-              {language === 'bn'
-                ? 'ট্রানজেকশন আইডি / POT (ঐচ্ছিক)'
-                : 'Transaction ID / POT (Optional)'}
-            </label>
-            <input
-              type="text"
-              value={trxId}
-              onChange={(e) => setTrxId(e.target.value)}
-              placeholder={language === 'bn' ? 'যেমন: 9K4X7M2P' : 'e.g. 9K4X7M2P'}
-              className="w-full px-3 py-2 rounded border border-slate-300 text-xs font-mono focus:outline-none focus:border-[#16227A]"
-            />
-          </div>
-        )}
-
-        {/* Deposit Bonus Dropdown matching Screenshot 4 */}
-        {mode === 'deposit' && (
-          <div>
-            <div className="border-l-4 border-[#18237D] pl-2.5 pb-1.5 mb-2.5 border-b border-slate-300/80">
-              <h2 className="text-[15px] font-medium text-[#1E2235]">
-                {language === 'bn' ? 'আমানত বোনাস' : 'Deposit Bonus'}
-              </h2>
-            </div>
-
-            <select
-              value={selectedBonus}
-              onChange={(e) => setSelectedBonus(e.target.value)}
-              className="w-full px-3 py-2.5 rounded border border-slate-300 bg-white text-sm font-bold text-[#1E2235] focus:outline-none focus:border-[#16227A]"
-            >
-              <option value="none">No Bonus (+3.0% Nagad Cashback)</option>
-              <option value="welcome350">
-                {language === 'bn'
-                  ? 'সুপার লিমিটেড অফার ৩৫০% স্বাগতম বোনাস'
-                  : 'Super Limited Offer 350% Welcome Bonus'}
-              </option>
-              <option value="daily12">
-                {language === 'bn'
-                  ? 'প্রতি জমা ১২% বোনাস (৩% + ৯% = ১২%)'
-                  : 'Daily 12% Deposit Bonus (3% + 9%)'}
-              </option>
-              <option value="slot9">
-                {language === 'bn'
-                  ? 'স্পেশাল ৯% স্লট আনলিমিটেড ডিপোজিট'
-                  : 'Special 9% Slot Unlimited Deposit'}
-              </option>
-            </select>
-
-            {bonusAmount > 0 && (
-              <div className="mt-2 rounded bg-amber-50 border border-amber-200 px-3 py-2 text-xs flex items-center justify-between text-amber-900">
-                <span>{language === 'bn' ? 'বোনাস + মোট ক্রেডিট:' : 'Bonus + Total Credit:'}</span>
-                <strong className="font-display tabular-nums">
-                  +৳{bonusAmount.toLocaleString()} = ৳
-                  {(numericAmount + bonusAmount).toLocaleString()}
-                </strong>
-              </div>
-            )}
-          </div>
-        )}
-
-        {feedback && (
-          <div
-            className={`rounded-lg px-3.5 py-2.5 text-xs flex items-center gap-2 ${
-              feedback.type === 'ok'
-                ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
-                : 'bg-rose-50 border border-rose-200 text-rose-800'
-            }`}
-          >
-            {feedback.type === 'ok' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            )}
-            <span>{feedback.text}</span>
-          </div>
-        )}
-
-        {/* Submit Button matching Screenshot 4 */}
+    <div className="bg-white min-h-screen pb-32 text-[#111827]">
+      {/* Emerald Top Header Bar matching Screenshots 4 & 5 */}
+      <header className="sticky top-0 z-30 h-13 bg-[#2E8E67] text-white px-3 flex items-center justify-between shadow-sm">
         <button
-          type="submit"
-          className="w-full py-3 rounded bg-[#16227A] hover:bg-[#101a63] text-white font-bold text-sm shadow-md transition-colors"
+          type="button"
+          onClick={() => {
+            if (confirmStepOpen) {
+              setConfirmStepOpen(false);
+            } else if (onBack) {
+              onBack();
+            }
+          }}
+          aria-label={language === 'bn' ? 'পিছনে যান' : 'Back'}
+          className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-white/15 active:scale-95 transition-all"
         >
+          <ChevronLeft className="w-7 h-7 stroke-[2.5]" />
+        </button>
+
+        <h1 className="font-bold text-xl tracking-wide">
           {mode === 'deposit'
             ? language === 'bn'
-              ? 'আমানত'
+              ? 'জমা দিন'
               : 'Deposit'
             : language === 'bn'
             ? 'উত্তোলন'
             : 'Withdraw'}
-        </button>
+        </h1>
 
-        <MemberFooterTrustRow language={language} onOpenChat={onOpenChat} />
-      </form>
+        <button
+          type="button"
+          onClick={() => onModeChange(mode === 'deposit' ? 'withdraw' : 'deposit')}
+          aria-label={mode === 'deposit' ? 'Switch to Withdraw' : 'Switch to Deposit'}
+          className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-white/15 active:scale-95 transition-all"
+        >
+          <ClipboardList className="w-6 h-6" />
+        </button>
+      </header>
+
+      {mode === 'deposit' ? (
+        <div className="max-w-lg mx-auto px-3 pt-3.5 space-y-4">
+          {feedback && (
+            <div
+              className={`rounded-xl px-3.5 py-2.5 text-xs font-semibold flex items-center gap-2 ${
+                feedback.type === 'ok'
+                  ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                  : 'bg-rose-50 border border-rose-200 text-rose-700'
+              }`}
+            >
+              {feedback.type === 'ok' ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              ) : (
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              )}
+              <span>{feedback.text}</span>
+            </div>
+          )}
+
+          {/* Section 1: 4-Column Payment Method Grid */}
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[#F59E0B]" />
+              <h2 className="text-[15px] font-bold text-[#374151]">
+                {language === 'bn' ? 'আমানতের মোড' : 'Deposit Mode'}
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-4 gap-2">
+              {DEPOSIT_METHODS.map((option) => {
+                const selected = option.id === selectedMethodId;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedMethodId(option.id);
+                      setFeedback(null);
+                    }}
+                    className={`relative rounded-xl border bg-white px-1 pt-2.5 pb-2 flex flex-col items-center justify-between min-h-[108px] transition-all overflow-hidden ${
+                      selected
+                        ? 'border-[#F43F5E] shadow-[0_2px_10px_rgba(244,63,94,0.16)]'
+                        : 'border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    {/* Orange thumbs-up ribbon corner badge matching screenshot */}
+                    <span className="absolute top-0 left-0 w-4 h-5 bg-gradient-to-b from-[#FB923C] to-[#EA580C] text-white rounded-br-md flex items-center justify-center shadow-xs">
+                      <ThumbsUp className="w-2.5 h-2.5 fill-white" />
+                    </span>
+
+                    <div className="flex-1 flex items-center justify-center mt-0.5">
+                      <MethodIconBadge option={option} />
+                    </div>
+
+                    <div className="w-full text-center mt-1 leading-tight">
+                      <p
+                        className={`text-[10.5px] font-bold line-clamp-2 ${
+                          selected ? 'text-[#E11D48]' : 'text-[#1F2937]'
+                        }`}
+                      >
+                        {option.label}
+                      </p>
+                      {option.bonusText && (
+                        <p className="text-[10px] font-extrabold text-[#E11D48] mt-0.5">
+                          {option.bonusText}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Selected Red Corner Check Triangle */}
+                    {selected && (
+                      <span className="absolute bottom-0 right-0 w-0 h-0 border-l-[18px] border-l-transparent border-b-[18px] border-b-[#F43F5E]">
+                        <Check className="w-2.5 h-2.5 text-white stroke-[3] absolute -left-3 top-[6px]" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Section 2: 6-Step Visual Process Guide Card */}
+          <ProcessGuideStrip option={activeMethod} language={language} />
+
+          {/* Section 3: Blue-Bordered TRX ID Warning Box */}
+          <div className="rounded-xl border-2 border-[#38BDF8] bg-[#F8FCFF] px-3.5 py-2.5 text-center text-[13px] font-bold text-[#1F2937] leading-snug">
+            {language === 'bn' ? (
+              <>
+                পেমেন্ট সম্পন্ন করার পর সঠিক{' '}
+                <span className="text-[#EA580C] font-extrabold">TRX ID</span> প্রদান করুন। ভুল বা
+                ভুয়া <span className="text-[#EA580C] font-extrabold">TRX ID</span> দিলে ডিপোজিট
+                বিলম্বিত হতে পারে বা ব্যর্থ হতে পারে।
+              </>
+            ) : (
+              <>
+                Submit the exact <span className="text-[#EA580C] font-extrabold">TRX ID</span> after
+                payment. Wrong or fake <span className="text-[#EA580C] font-extrabold">TRX ID</span>{' '}
+                may delay or fail your deposit.
+              </>
+            )}
+          </div>
+
+          {/* Section 4: Deposit Amount 5-Column Preset Grid + Input */}
+          <section className="space-y-3 pt-1">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[#FB7185]" />
+              <h2 className="text-[15px] font-bold text-[#374151]">
+                {language === 'bn' ? 'জমা পরিমাণ' : 'Deposit Amount'}
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-5 gap-2">
+              {DEPOSIT_AMOUNTS.map((amt) => {
+                const active = numericAmount === amt;
+                return (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => setAmountInput(String(amt))}
+                    className={`h-10 rounded-lg border text-xs sm:text-[13px] font-display font-bold tabular-nums transition-all ${
+                      active
+                        ? 'border-[#F43F5E] bg-[#FFF1F2] text-[#E11D48] shadow-xs'
+                        : 'border-slate-200 bg-white text-[#1F2937] hover:border-slate-300'
+                    }`}
+                  >
+                    {amt.toLocaleString()}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="h-12 rounded-xl border border-slate-200 bg-white px-3.5 flex items-center gap-2 focus-within:border-[#2E8E67] transition-colors">
+              <span className="text-lg font-bold text-[#374151]">৳</span>
+              <input
+                type="number"
+                min={minDeposit}
+                max={50000}
+                value={amountInput}
+                onChange={(e) => setAmountInput(e.target.value)}
+                placeholder={`${minDeposit} - 50,000`}
+                aria-label={language === 'bn' ? 'জমা পরিমাণ লিখুন' : 'Enter deposit amount'}
+                className="flex-1 bg-transparent text-base font-display font-bold text-[#111827] placeholder:text-slate-400 tabular-nums focus:outline-none"
+              />
+              {amountInput && (
+                <button
+                  type="button"
+                  onClick={() => setAmountInput('')}
+                  aria-label="Clear amount"
+                  className="text-slate-400 hover:text-slate-700 p-1"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </section>
+
+          {/* Section 5: Activity / Bonus Radio Cards matching Screenshot 5 */}
+          <section className="space-y-2.5 pt-2 border-t border-slate-100">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[#3B82F6]" />
+              <h2 className="text-[15px] font-bold text-[#374151]">
+                {language === 'bn' ? 'কার্যক্রম' : 'Activity'}
+              </h2>
+            </div>
+
+            {/* Option 1: Welcome Bonus */}
+            <button
+              type="button"
+              onClick={() => setPromoChoice('welcome')}
+              className={`w-full rounded-xl border px-3.5 py-4 flex items-center justify-between gap-2 text-left transition-all ${
+                promoChoice === 'welcome'
+                  ? 'border-[#FDA4AF] bg-[#FFF8F8]'
+                  : 'border-slate-200 bg-white'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className={`w-4.5 h-4.5 rounded-full border-2 shrink-0 flex items-center justify-center ${
+                    promoChoice === 'welcome' ? 'border-[#E11D48]' : 'border-slate-300'
+                  }`}
+                >
+                  {promoChoice === 'welcome' && (
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#E11D48]" />
+                  )}
+                </span>
+                <span
+                  className={`text-sm font-semibold truncate ${
+                    promoChoice === 'welcome' ? 'text-[#111827]' : 'text-slate-400'
+                  }`}
+                >
+                  {language === 'bn'
+                    ? 'প্রথম ডিপোজিট বোনাস ৳৩,৮৮৮ পর্যন্ত'
+                    : 'First Deposit Bonus up to ৳3,888'}
+                </span>
+              </div>
+              <span className="text-xs font-semibold text-slate-400 shrink-0 tabular-nums">
+                ≥ ৳ 100.00
+              </span>
+            </button>
+
+            {/* Option 2: No Promo (default selected) */}
+            <button
+              type="button"
+              onClick={() => setPromoChoice('none')}
+              className={`w-full rounded-xl border px-3.5 py-4 flex items-center gap-3 text-left transition-all ${
+                promoChoice === 'none'
+                  ? 'border-[#FDA4AF] bg-[#FFF8F8]'
+                  : 'border-slate-200 bg-white'
+              }`}
+            >
+              <span
+                className={`w-4.5 h-4.5 rounded-full border-2 shrink-0 flex items-center justify-center ${
+                  promoChoice === 'none' ? 'border-[#E11D48]' : 'border-slate-300'
+                }`}
+              >
+                {promoChoice === 'none' && (
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#E11D48]" />
+                )}
+              </span>
+              <span className="text-sm font-bold text-[#111827]">
+                {language === 'bn' ? 'কোনও প্রচারে অংশ নেওয়া যায় না' : 'Do not participate in promo'}
+              </span>
+            </button>
+
+            <div className="pt-2">
+              <TreasureChestSvg />
+            </div>
+          </section>
+
+          {/* Sticky Bottom Full-Width Next ("পরবর্তী") Button */}
+          <div className="fixed inset-x-0 bottom-0 z-30 bg-white/95 border-t border-slate-200 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+            <div className="max-w-lg mx-auto">
+              <button
+                type="button"
+                onClick={handleNextStep}
+                className={`w-full h-14 font-bold text-lg tracking-wide transition-colors ${
+                  isAmountValid
+                    ? 'bg-[#2E8E67] hover:bg-[#247353] text-white'
+                    : 'bg-[#D6D6D6] text-white/95'
+                }`}
+              >
+                {language === 'bn' ? 'পরবর্তী' : 'Next'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* Clean Cohesive Withdraw Tab */
+        <form onSubmit={handleWithdrawSubmit} className="max-w-lg mx-auto px-3.5 pt-4 space-y-4">
+          <div className="rounded-xl bg-[#EEF6F2] border border-[#2E8E67]/20 p-3.5 flex items-center justify-between">
+            <span className="text-sm font-semibold text-[#1E3A2F]">
+              {language === 'bn' ? 'প্রধান ওয়ালেট ব্যালেন্স' : 'Main Wallet Balance'}
+            </span>
+            <span className="font-display font-extrabold text-xl text-[#0E6A47] tabular-nums">
+              ৳ {session.balance.toLocaleString()}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-4 gap-2">
+            {(['bKash', 'Nagad', 'Rocket', 'Upay'] as const).map((ch) => (
+              <button
+                key={ch}
+                type="button"
+                onClick={() => setWithdrawChannel(ch)}
+                className={`py-2.5 rounded-xl border text-xs font-bold transition-colors ${
+                  withdrawChannel === ch
+                    ? 'border-[#F43F5E] bg-[#FFF1F2] text-[#E11D48]'
+                    : 'border-slate-200 bg-white text-slate-700'
+                }`}
+              >
+                {ch}
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-600">
+              {language === 'bn' ? `${withdrawChannel} নম্বর` : `${withdrawChannel} Number`}
+            </label>
+            <input
+              type="tel"
+              required
+              value={withdrawPhone}
+              onChange={(e) => setWithdrawPhone(e.target.value)}
+              placeholder="017XXXXXXXX"
+              className="w-full h-11 rounded-xl border border-slate-200 px-3.5 text-sm font-bold tabular-nums focus:outline-none focus:border-[#2E8E67]"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-600">
+              {language === 'bn' ? 'উত্তোলন পরিমাণ (৳)' : 'Withdraw Amount (৳)'}
+            </label>
+            <input
+              type="number"
+              min={minWithdraw}
+              max={Math.max(minWithdraw, session.balance)}
+              value={amountInput}
+              onChange={(e) => setAmountInput(e.target.value)}
+              placeholder={`${minWithdraw} - 25,000`}
+              className="w-full h-11 rounded-xl border border-slate-200 px-3.5 text-sm font-bold tabular-nums focus:outline-none focus:border-[#2E8E67]"
+            />
+          </div>
+
+          {feedback && (
+            <div
+              className={`rounded-xl px-3 py-2 text-xs font-semibold ${
+                feedback.type === 'ok'
+                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                  : 'bg-rose-50 text-rose-700 border border-rose-200'
+              }`}
+            >
+              {feedback.text}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            className="w-full h-12 rounded-xl bg-[#2E8E67] hover:bg-[#237150] text-white font-bold text-base shadow-sm"
+          >
+            {language === 'bn' ? 'উত্তোলন অনুরোধ পাঠান' : 'Submit Withdrawal'}
+          </button>
+        </form>
+      )}
+
+      {/* Step 2 Confirmation Sheet (Number Copy + TrxID Submission) */}
+      {confirmStepOpen && (
+        <div
+          className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label={language === 'bn' ? 'পেমেন্ট নিশ্চিত করুন' : 'Confirm Payment'}
+        >
+          <form
+            onSubmit={handleConfirmDeposit}
+            className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-extrabold text-lg text-[#111827]">
+                {activeMethod.label} — ৳{numericAmount.toLocaleString()}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setConfirmStepOpen(false)}
+                aria-label="Close"
+                className="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {officialNumber ? (
+              <div className="rounded-xl bg-[#F0F9F4] border border-[#2E8E67]/30 px-3.5 py-3 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold text-[#0E6A47]">
+                    {language === 'bn' ? 'অফিসিয়াল সেন্ড মানি নম্বর:' : 'Official Wallet Number:'}
+                  </p>
+                  <p className="font-mono font-extrabold text-base text-[#111827] truncate">
+                    {officialNumber}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyNumber}
+                  className="px-3 py-1.5 rounded-lg bg-[#2E8E67] text-white text-xs font-bold flex items-center gap-1 shrink-0"
+                >
+                  {copiedNum ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedNum ? (language === 'bn' ? 'কপি' : 'Copied') : (language === 'bn' ? 'কপি' : 'Copy')}</span>
+                </button>
+              </div>
+            ) : (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-3 text-xs text-amber-900 space-y-2">
+                <p>
+                  {language === 'bn'
+                    ? 'এই মুহূর্তে নগদ নম্বর আপডেট হচ্ছে। দ্রুত নম্বরের জন্য লাইভ সাপোর্টে যোগাযোগ করুন বা bKash নির্বাচন করুন।'
+                    : 'Nagad number is currently updating. Please contact Live Support or choose bKash.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmStepOpen(false);
+                    onOpenChat();
+                  }}
+                  className="text-xs font-bold text-[#0E6A47] underline"
+                >
+                  {language === 'bn' ? 'লাইভ সাপোর্ট খুলুন' : 'Open Live Support'}
+                </button>
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-slate-600">
+                {language === 'bn' ? 'সঠিক ট্রানজেকশন আইডি (TRX ID)' : 'Transaction ID (TRX ID)'}
+              </label>
+              <input
+                type="text"
+                value={trxId}
+                onChange={(e) => setTrxId(e.target.value)}
+                placeholder="e.g. C8K9M2P7X1"
+                className="w-full h-11 rounded-xl border border-slate-300 px-3.5 font-mono text-sm focus:outline-none focus:border-[#2E8E67]"
+              />
+            </div>
+
+            <div className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs space-y-1 border border-slate-200">
+              <div className="flex justify-between text-slate-600">
+                <span>{language === 'bn' ? 'জমা পরিমাণ:' : 'Deposit:'}</span>
+                <span className="font-bold tabular-nums">৳{numericAmount.toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between text-[#E11D48]">
+                <span>{language === 'bn' ? 'মোট বোনাস:' : 'Total Bonus:'}</span>
+                <span className="font-bold tabular-nums">+৳{totalBonus.toLocaleString()}</span>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full h-12 rounded-xl bg-[#2E8E67] hover:bg-[#237150] text-white font-bold text-base shadow-md"
+            >
+              {language === 'bn' ? 'জমা নিশ্চিত করুন' : 'Confirm Deposit'}
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 };
