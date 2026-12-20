@@ -59,7 +59,7 @@ export const EntryPopupsSequence: React.FC<EntryPopupsSequenceProps> = ({
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const delayMs = prefersReduced ? 650 : 1500;
+    const delayMs = prefersReduced ? 550 : 1100;
 
     const timer = window.setTimeout(() => {
       setStep((prev) => nextEntryPopupStep(prev, 'splash_complete'));
@@ -96,6 +96,7 @@ export const EntryPopupsSequence: React.FC<EntryPopupsSequenceProps> = ({
         <img
           src="/src/assets/images/hero_cricket_banner_1796707298922.jpg"
           alt="SUL777 Stadium"
+          decoding="async"
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover object-center scale-[1.03]"
         />
@@ -131,6 +132,7 @@ export const EntryPopupsSequence: React.FC<EntryPopupsSequenceProps> = ({
                 <img
                   src={game.image}
                   alt={game.label}
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />

@@ -1,8 +1,21 @@
 @import "tailwindcss";
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
     font-family: "Hind Siliguri", "Outfit", system-ui, -apple-system, sans-serif;
+    overflow-x: clip;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
   }
 
   .font-display {
@@ -14,6 +27,26 @@
   }
 }
 
+.cv-auto-card {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 165px;
+}
+
+@keyframes sul-view-enter {
+  0% {
+    opacity: 0.92;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-sul-view-enter {
+  animation: sul-view-enter 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @keyframes jaya-marquee {
   0% {
     transform: translateX(0%);
@@ -23,9 +56,168 @@
   }
 }
 
+@keyframes sul-fall {
+  0% {
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(0, 112vh, 0) rotate(360deg);
+  }
+}
+
+@keyframes sul-sway-a {
+  0%, 100% {
+    transform: translate3d(-10px, 0, 0) rotate(-10deg);
+  }
+  50% {
+    transform: translate3d(12px, 0, 0) rotate(12deg);
+  }
+}
+
+@keyframes sul-sway-b {
+  0%, 100% {
+    transform: translate3d(11px, 0, 0) rotate(9deg);
+  }
+  50% {
+    transform: translate3d(-12px, 0, 0) rotate(-11deg);
+  }
+}
+
+@keyframes sul-digit-roll {
+  0% {
+    opacity: 0.35;
+    transform: translate3d(0, -68%, 0);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, 8%, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sul-winner-slide {
+  0% {
+    opacity: 0.2;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sul-float-gentle {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0);
+  }
+}
+
+@keyframes sul-glow-pulse {
+  0%, 100% {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes sul-sparkle-twinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.75) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18) rotate(22deg);
+  }
+}
+
+@keyframes sul-light-sweep {
+  0% {
+    transform: translate3d(-140%, 0, 0) skewX(-22deg);
+  }
+  45%, 100% {
+    transform: translate3d(260%, 0, 0) skewX(-22deg);
+  }
+}
+
+@keyframes sul-badge-pop {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -2px, 0) scale(1.06);
+  }
+}
+
+@keyframes sul-spin-slow {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-sul-fall {
+  animation-name: sul-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.animate-sul-sway-a {
+  animation: sul-sway-a 3.2s ease-in-out infinite;
+}
+
+.animate-sul-sway-b {
+  animation: sul-sway-b 3.9s ease-in-out infinite;
+}
+
+.animate-sul-digit-roll {
+  animation: sul-digit-roll 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-sul-winner-slide {
+  animation: sul-winner-slide 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-sul-float-gentle {
+  animation: sul-float-gentle 2.4s ease-in-out infinite;
+}
+
+.animate-sul-glow-pulse {
+  animation: sul-glow-pulse 2.2s ease-in-out infinite;
+}
+
+.animate-sul-sparkle-twinkle {
+  animation: sul-sparkle-twinkle 1.8s ease-in-out infinite;
+}
+
+.animate-sul-light-sweep {
+  animation: sul-light-sweep 3.4s ease-in-out infinite;
+}
+
+.animate-sul-badge-pop {
+  animation: sul-badge-pop 2.0s ease-in-out infinite;
+}
+
+.animate-sul-spin-slow {
+  animation: sul-spin-slow 8s linear infinite;
+}
+
 .animate-jaya-marquee {
   display: flex;
   width: max-content;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
   animation: jaya-marquee 24s linear infinite;
 }
 
@@ -34,6 +226,24 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .festive-rain-layer {
+    display: none !important;
+  }
+  .animate-sul-view-enter,
+  .animate-sul-fall,
+  .animate-sul-sway-a,
+  .animate-sul-sway-b,
+  .animate-sul-digit-roll,
+  .animate-sul-winner-slide,
+  .animate-sul-float-gentle,
+  .animate-sul-glow-pulse,
+  .animate-sul-sparkle-twinkle,
+  .animate-sul-light-sweep,
+  .animate-sul-badge-pop,
+  .animate-sul-spin-slow,
   .animate-jaya-marquee,
   .animate-jaya-shimmer,
   .animate-jaya-bulb,

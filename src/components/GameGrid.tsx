@@ -225,7 +225,7 @@ export const GameGrid: React.FC<{
   onSelectGame: (game: GameItem) => void;
   favoriteIds?: string[];
   onToggleFavorite?: (gameId: string) => void;
-}> = ({ games, language, onSelectGame, favoriteIds = [], onToggleFavorite }) => {
+}> = React.memo(({ games, language, onSelectGame, favoriteIds = [], onToggleFavorite }) => {
   if (games.length === 0) {
     return (
       <div className="py-12 text-center bg-[#328A64] rounded-xl border border-white/25 shadow-sm">
@@ -240,27 +240,30 @@ export const GameGrid: React.FC<{
 
   return (
     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
-      {games.map((game) => {
+      {games.map((game, idx) => {
         const isFav = favoriteIds.includes(game.id);
         const displayTitle = getGameDisplayTitle(game, language);
         const providerShort = getProviderShortLabel(game.provider);
+        const isAboveFold = idx < 6;
 
         return (
           <div
             key={game.id}
-            className="group relative flex flex-col rounded-xl overflow-hidden bg-[#297A55] shadow-[0_4px_12px_rgba(12,60,38,0.28)] border border-white/25 hover:border-[#FFD21E] transition-all duration-150"
+            className="cv-auto-card group relative flex flex-col rounded-xl overflow-hidden bg-[#297A55] shadow-[0_4px_12px_rgba(12,60,38,0.26)] border border-white/25 hover:border-[#FFD21E] transition-colors duration-150"
           >
             {/* Clickable Card Artwork */}
             <button
               type="button"
               onClick={() => onSelectGame(game)}
               aria-label={displayTitle}
-              className="relative w-full aspect-[1/1.02] overflow-hidden bg-[#1D5A3E] active:scale-[0.98] transition-transform focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#FFD21E]"
+              className="relative w-full aspect-[1/1.02] overflow-hidden bg-[#1D5A3E] active:scale-[0.97] transition-transform duration-100 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#FFD21E]"
             >
               {game.image ? (
                 <img
                   src={game.image}
                   alt={displayTitle}
+                  loading={isAboveFold ? 'eager' : 'lazy'}
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                 />
@@ -268,13 +271,13 @@ export const GameGrid: React.FC<{
                 <CustomArtworkCard game={game} />
               )}
 
-              {/* Top-left compact provider badge matching screenshots */}
-              <span className="absolute top-1 left-1 z-10 px-1.5 py-[2px] rounded-sm bg-black/55 backdrop-blur-[1px] text-[9px] sm:text-[10px] font-display font-extrabold tracking-tight text-white leading-none shadow-xs">
+              {/* Top-left compact provider badge (solid translucent without costly per-card blur) */}
+              <span className="absolute top-1 left-1 z-10 px-1.5 py-[2px] rounded-sm bg-black/68 text-[9px] sm:text-[10px] font-display font-extrabold tracking-tight text-white leading-none shadow-xs">
                 {providerShort}
               </span>
             </button>
 
-            {/* Top-right interactive Favorite Star Button matching screenshots */}
+            {/* Top-right interactive Favorite Star Button */}
             {onToggleFavorite && (
               <button
                 type="button"
@@ -292,7 +295,7 @@ export const GameGrid: React.FC<{
                       : `Add ${displayTitle} to favorites`
                 }
                 aria-pressed={isFav}
-                className="absolute top-1.5 right-1.5 z-20 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-black/35 backdrop-blur-[1px] flex items-center justify-center hover:bg-black/55 active:scale-90 transition-all"
+                className="absolute top-1.5 right-1.5 z-20 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-black/50 flex items-center justify-center hover:bg-black/70 active:scale-90 transition-transform duration-100"
               >
                 <Star
                   className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-colors ${
@@ -304,7 +307,7 @@ export const GameGrid: React.FC<{
               </button>
             )}
 
-            {/* Distinct Emerald Title Footer Bar matching Screenshots 2–4 */}
+            {/* Distinct Emerald Title Footer Bar */}
             <button
               type="button"
               onClick={() => onSelectGame(game)}
@@ -319,4 +322,6 @@ export const GameGrid: React.FC<{
       })}
     </div>
   );
-};
+});
+
+GameGrid.displayName = 'GameGrid';

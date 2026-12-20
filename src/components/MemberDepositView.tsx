@@ -472,7 +472,7 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
   };
 
   return (
-    <div className="bg-white min-h-screen pb-32 text-[#111827]">
+    <div className="bg-white min-h-screen pb-32 text-[#111827] animate-sul-view-enter">
       {/* Emerald Top Header Bar matching Screenshots 4 & 5 */}
       <header className="sticky top-0 z-30 h-13 bg-[#2E8E67] text-white px-3 flex items-center justify-between shadow-sm">
         <button

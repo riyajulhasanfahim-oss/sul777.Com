@@ -6,6 +6,7 @@ import { Language } from '../types/jaya9';
 interface LiveChatWidgetProps {
   language: Language;
   externalOpenSignal?: number;
+  hideFloatingStack?: boolean;
 }
 
 interface ChatMessage {
@@ -17,6 +18,7 @@ interface ChatMessage {
 export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
   language,
   externalOpenSignal = 0,
+  hideFloatingStack = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -28,11 +30,23 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
   }, [externalOpenSignal]);
 
   React.useEffect(() => {
-    const onScroll = () => setShowScrollTop(window.scrollY > 240);
-    onScroll();
+    if (hideFloatingStack) {
+      setShowScrollTop(false);
+      return;
+    }
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(() => {
+        setShowScrollTop(window.scrollY > 240);
+        ticking = false;
+      });
+    };
+    setShowScrollTop(window.scrollY > 240);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [hideFloatingStack]);
 
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -101,7 +115,7 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
   return (
     <>
       {/* Subtle Bottom-Left Scroll-to-Top Orange Button shown only after scrolling */}
-      {showScrollTop && (
+      {!hideFloatingStack && showScrollTop && (
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
@@ -113,47 +127,58 @@ export const LiveChatWidget: React.FC<LiveChatWidgetProps> = ({
       )}
 
       {/* Right-Edge Floating Emerald Social & Live Support Dock matching Screenshots 1–4 */}
-      <div className="fixed right-1.5 bottom-24 md:bottom-8 z-40 flex flex-col items-center gap-2 opacity-95">
-        <button
-          type="button"
-          onClick={() => openQuickChannel('Telegram')}
-          aria-label="Telegram Support"
-          className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-gradient-to-b from-[#49A57C] to-[#23724F] text-white border-2 border-[#F3DC86] shadow-lg flex items-center justify-center hover:scale-105 active:scale-95 transition-transform"
-        >
-          <Send className="w-4 h-4 sm:w-4.5 sm:h-4.5 -ml-0.5" />
-        </button>
+      {!hideFloatingStack && (
+        <div className="fixed right-1.5 bottom-24 md:bottom-8 z-40 flex flex-col items-center gap-2 opacity-95">
+          <button
+            type="button"
+            onClick={() => openQuickChannel('Telegram')}
+            aria-label="Telegram Support"
+            className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-gradient-to-b from-[#49A57C] to-[#23724F] text-white border-2 border-[#FFE680] shadow-[0_0_12px_rgba(255,220,90,0.45),0_4px_10px_rgba(0,0,0,0.3)] flex items-center justify-center hover:scale-105 active:scale-95 transition-transform animate-sul-float-gentle"
+          >
+            <Send className="w-4 h-4 sm:w-4.5 sm:h-4.5 -ml-0.5" />
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setIsOpen((prev) => !prev)}
-          aria-label={copy.supportTitle}
-          className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-gradient-to-b from-[#49A57C] to-[#23724F] text-white border-2 border-[#F3DC86] shadow-lg flex items-center justify-center hover:scale-105 active:scale-95 transition-transform"
-        >
-          {isOpen ? <X className="w-4 h-4 sm:w-5 sm:h-5" /> : <Headset className="w-4 h-4 sm:w-5 sm:h-5" />}
-        </button>
+          <button
+            type="button"
+            onClick={() => setIsOpen((prev) => !prev)}
+            aria-label={copy.supportTitle}
+            className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-gradient-to-b from-[#49A57C] to-[#23724F] text-white border-2 border-[#FFE680] shadow-[0_0_14px_rgba(255,220,90,0.55),0_4px_10px_rgba(0,0,0,0.3)] flex items-center justify-center hover:scale-105 active:scale-95 transition-transform animate-sul-float-gentle"
+            style={{ animationDelay: '0.45s' }}
+          >
+            {isOpen ? <X className="w-4 h-4 sm:w-5 sm:h-5" /> : <Headset className="w-4 h-4 sm:w-5 sm:h-5" />}
+          </button>
 
-        <button
-          type="button"
-          onClick={() => openQuickChannel('Facebook')}
-          aria-label="Facebook Community"
-          className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-gradient-to-b from-[#49A57C] to-[#23724F] text-white border-2 border-[#F3DC86] shadow-lg flex items-center justify-center font-display font-black text-base sm:text-lg hover:scale-105 active:scale-95 transition-transform"
-        >
-          f
-        </button>
+          <button
+            type="button"
+            onClick={() => openQuickChannel('Facebook')}
+            aria-label="Facebook Community"
+            className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-gradient-to-b from-[#49A57C] to-[#23724F] text-white border-2 border-[#FFE680] shadow-[0_0_12px_rgba(255,220,90,0.45),0_4px_10px_rgba(0,0,0,0.3)] flex items-center justify-center font-display font-black text-base sm:text-lg hover:scale-105 active:scale-95 transition-transform animate-sul-float-gentle"
+            style={{ animationDelay: '0.9s' }}
+          >
+            f
+          </button>
 
-        <button
-          type="button"
-          onClick={() => openQuickChannel('WhatsApp')}
-          aria-label="WhatsApp Support"
-          className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-gradient-to-b from-[#49A57C] to-[#23724F] text-white border-2 border-[#F3DC86] shadow-lg flex items-center justify-center hover:scale-105 active:scale-95 transition-transform"
-        >
-          <MessageCircle className="w-4 h-4 sm:w-5 sm:h-5" />
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => openQuickChannel('WhatsApp')}
+            aria-label="WhatsApp Support"
+            className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-gradient-to-b from-[#49A57C] to-[#23724F] text-white border-2 border-[#FFE680] shadow-[0_0_12px_rgba(255,220,90,0.45),0_4px_10px_rgba(0,0,0,0.3)] flex items-center justify-center hover:scale-105 active:scale-95 transition-transform animate-sul-float-gentle"
+            style={{ animationDelay: '1.35s' }}
+          >
+            <MessageCircle className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
+        </div>
+      )}
 
       {/* Support Chat Panel */}
       {isOpen && (
-        <div className="fixed right-14 bottom-24 md:bottom-8 z-50 w-[calc(100vw-72px)] max-w-[330px] rounded-2xl bg-white shadow-2xl border-2 border-[#388E67] overflow-hidden flex flex-col">
+        <div
+          className={`fixed z-50 rounded-2xl bg-white shadow-2xl border-2 border-[#388E67] overflow-hidden flex flex-col ${
+            hideFloatingStack
+              ? 'right-3 sm:right-6 bottom-6 w-[calc(100vw-24px)] max-w-[350px]'
+              : 'right-14 bottom-24 md:bottom-8 w-[calc(100vw-72px)] max-w-[330px]'
+          }`}
+        >
           <div className="bg-gradient-to-r from-[#267853] to-[#3B976E] text-white px-4 py-3 flex items-center justify-between">
             <span className="font-bold text-sm">{copy.supportTitle}</span>
             <button

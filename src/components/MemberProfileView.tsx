@@ -1,27 +1,28 @@
 import React, { useState } from 'react';
 import {
-  ArrowDownToLine,
-  ArrowLeftRight,
-  ArrowUpFromLine,
-  CalendarCheck2,
+  Aperture,
+  AtSign,
+  Check,
   CheckCircle2,
-  Clock,
-  Eye,
-  EyeOff,
-  Facebook,
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Copy,
+  FileText,
   Gift,
-  HandCoins,
-  Headphones,
+  Headset,
   History,
-  LockKeyhole,
   LogOut,
-  Mail,
-  MessageCircle,
-  Network,
+  Medal,
+  MessageSquareText,
+  Pencil,
   RefreshCw,
-  Send,
+  ShieldCheck,
   Smartphone,
-  UserCheck,
+  Trophy,
+  UserCircle2,
+  UserPlus,
   X,
 } from 'lucide-react';
 import {
@@ -56,6 +57,7 @@ interface MemberProfileViewProps {
   nagadEnabled?: boolean;
   initialSubPanel?: ProfileSubPanel;
   onClearInitialSubPanel?: () => void;
+  onBack?: () => void;
   onNavigate: (view: 'home' | 'deposit' | 'withdraw' | 'referral') => void;
   onOpenChat: () => void;
   onOpenAppDownload: () => void;
@@ -67,6 +69,8 @@ interface MemberProfileViewProps {
   onLogout: () => void;
 }
 
+const AVATAR_PORTRAIT_SRC = '/src/assets/images/soul_promo_refer_1797678609500.jpg';
+
 export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   language,
   session,
@@ -74,6 +78,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   nagadEnabled = false,
   initialSubPanel = null,
   onClearInitialSubPanel,
+  onBack,
   onNavigate,
   onOpenChat,
   onOpenAppDownload,
@@ -84,8 +89,10 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   onMarkInboxRead,
   onLogout,
 }) => {
-  const [hideBalance, setHideBalance] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [copiedUser, setCopiedUser] = useState(false);
+  const [nickname, setNickname] = useState(session.username);
+  const [editingNickname, setEditingNickname] = useState(false);
   const [subPanel, setSubPanel] = useState<ProfileSubPanel>(initialSubPanel);
 
   // Sub-form states
@@ -108,6 +115,10 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
   const [passMsg, setPassMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   React.useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
+  React.useEffect(() => {
     if (initialSubPanel) {
       setSubPanel(initialSubPanel);
       if (initialSubPanel === 'inbox') onMarkInboxRead();
@@ -115,8 +126,8 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
     }
   }, [initialSubPanel, onClearInitialSubPanel, onMarkInboxRead]);
 
-  const initialLetter = (session.username?.trim()?.[0] || 'U').toUpperCase();
   const unreadCount = (session.inboxMessages || []).filter((m) => !m.read).length;
+  const joinedDate = new Date().toISOString().slice(0, 10);
 
   const openSubPanel = (panel: ProfileSubPanel) => {
     setVoucherMsg(null);
@@ -127,276 +138,376 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
     if (panel === 'inbox') onMarkInboxRead();
   };
 
-  const TileButton: React.FC<{
-    icon: React.ReactNode;
-    label: string;
-    filled?: boolean;
-    badge?: number;
-    onClick: () => void;
-  }> = ({ icon, label, filled = false, badge, onClick }) => (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex flex-col items-center gap-1.5 text-center group"
-    >
-      <div
-        className={`relative w-11 h-11 rounded-lg flex items-center justify-center transition-transform group-active:scale-95 ${
-          filled
-            ? 'bg-[#ED6E0A] text-white shadow-xs'
-            : 'bg-white border border-slate-100 text-[#ED6E0A] shadow-2xs'
-        }`}
-      >
-        {icon}
-        {badge && badge > 0 ? (
-          <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center">
-            {badge}
-          </span>
-        ) : null}
-      </div>
-      <span className="text-[11.5px] leading-tight text-[#374151] font-medium max-w-[72px]">
-        {label}
-      </span>
-    </button>
-  );
+  const handleCopyUsername = () => {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(session.username).catch(() => {});
+    }
+    setCopiedUser(true);
+    window.setTimeout(() => setCopiedUser(false), 1600);
+  };
 
-  const SectionCard: React.FC<{ title: string; children: React.ReactNode }> = ({
-    title,
-    children,
-  }) => (
-    <section className="bg-[#F2F3F5] rounded-md overflow-hidden shadow-2xs border border-slate-200/70">
-      <div className="bg-white px-3 py-2 border-b border-slate-200/80 flex items-center gap-2">
-        <span className="w-1 h-4 bg-[#182885] rounded-xs shrink-0" />
-        <h3 className="text-sm font-medium text-[#1E2235]">{title}</h3>
-      </div>
-      <div className="p-3.5 grid grid-cols-4 gap-y-4 gap-x-2">{children}</div>
-    </section>
-  );
+  const memberTiles: Array<{
+    id: string;
+    labelBn: string;
+    labelEn: string;
+    badge?: number;
+    icon: React.ReactNode;
+    onClick: () => void;
+  }> = [
+    {
+      id: 'rewards',
+      labelBn: 'আমার পুরস্কার',
+      labelEn: 'My Rewards',
+      badge: 4,
+      icon: <Trophy className="w-7 h-7 stroke-[1.9]" />,
+      onClick: () => openSubPanel('rewards'),
+    },
+    {
+      id: 'bet_record',
+      labelBn: 'বাজির ইতিহাস',
+      labelEn: 'Bet History',
+      icon: <Aperture className="w-7 h-7 stroke-[1.9]" />,
+      onClick: () => openSubPanel('bet_record'),
+    },
+    {
+      id: 'pnl',
+      labelBn: 'লাভ এবং লস',
+      labelEn: 'Profit & Loss',
+      icon: <FileText className="w-7 h-7 stroke-[1.9]" />,
+      onClick: () => openSubPanel('turnover'),
+    },
+    {
+      id: 'deposit_record',
+      labelBn: 'জমা রেকর্ড',
+      labelEn: 'Deposit Record',
+      icon: <ClipboardList className="w-7 h-7 stroke-[1.9]" />,
+      onClick: () => openSubPanel('transfer_record'),
+    },
+    {
+      id: 'withdraw_record',
+      labelBn: 'উত্তোলন রেকর্ড',
+      labelEn: 'Withdraw Record',
+      icon: <ClipboardList className="w-7 h-7 stroke-[1.9]" />,
+      onClick: () => openSubPanel('transaction_record'),
+    },
+    {
+      id: 'tx_history',
+      labelBn: 'লেনদেনের ইতিহাস',
+      labelEn: 'Transactions',
+      icon: <History className="w-7 h-7 stroke-[1.9]" />,
+      onClick: () => openSubPanel('transaction_record'),
+    },
+    {
+      id: 'account_info',
+      labelBn: 'আমার অ্যাকাউন্ট',
+      labelEn: 'My Account',
+      icon: <UserCircle2 className="w-7 h-7 stroke-[1.9]" />,
+      onClick: () => openSubPanel('personal_info'),
+    },
+    {
+      id: 'security',
+      labelBn: 'সুরক্ষা কেন্দ্র',
+      labelEn: 'Security',
+      icon: <ShieldCheck className="w-7 h-7 stroke-[1.9]" />,
+      onClick: () => openSubPanel('change_password'),
+    },
+    {
+      id: 'invite',
+      labelBn: 'বন্ধুদের আমন্ত্রণ জানান',
+      labelEn: 'Invite Friends',
+      icon: <UserPlus className="w-7 h-7 stroke-[1.9]" />,
+      onClick: () => onNavigate('referral'),
+    },
+    {
+      id: 'mission',
+      labelBn: 'মিশন',
+      labelEn: 'Missions',
+      badge: 3,
+      icon: <Gift className="w-7 h-7 stroke-[1.9]" />,
+      onClick: () => openSubPanel('claim_voucher'),
+    },
+    {
+      id: 'rebate',
+      labelBn: 'রিবেট',
+      labelEn: 'Rebate',
+      icon: <RefreshCw className="w-7 h-7 stroke-[1.9]" />,
+      onClick: () => openSubPanel('bonus'),
+    },
+    {
+      id: 'mail',
+      labelBn: 'মেইল',
+      labelEn: 'Inbox',
+      badge: unreadCount > 0 ? unreadCount : 1,
+      icon: <AtSign className="w-7 h-7 stroke-[1.9]" />,
+      onClick: () => openSubPanel('inbox'),
+    },
+    {
+      id: 'feedback',
+      labelBn: 'পরামর্শ',
+      labelEn: 'Feedback',
+      icon: <MessageSquareText className="w-7 h-7 stroke-[1.9]" />,
+      onClick: onOpenChat,
+    },
+    {
+      id: 'download',
+      labelBn: 'অ্যাপ ডাউনলোড করুন',
+      labelEn: 'Download App',
+      icon: <Smartphone className="w-7 h-7 stroke-[1.9]" />,
+      onClick: onOpenAppDownload,
+    },
+    {
+      id: 'support',
+      labelBn: 'কাস্টমার সার্ভিস',
+      labelEn: 'Live Support',
+      icon: <Headset className="w-7 h-7 stroke-[1.9]" />,
+      onClick: onOpenChat,
+    },
+    {
+      id: 'logout',
+      labelBn: 'লগআউট',
+      labelEn: 'Logout',
+      icon: <LogOut className="w-7 h-7 stroke-[1.9]" />,
+      onClick: onLogout,
+    },
+  ];
 
   return (
-    <div className="bg-[#E5E7EB] min-h-screen pb-24">
-      {/* Top Purple Orb Header matching Screenshot 2 */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-[#6457D1] via-[#4C3AB6] to-[#231874] px-4 pt-6 pb-8 rounded-b-[28px] shadow-md">
-        {/* Decorative 3D Orbs */}
-        <div className="absolute -top-8 -left-8 w-28 h-28 rounded-full bg-white/10 pointer-events-none" />
-        <div className="absolute top-3 left-1/2 -translate-x-1/4 w-24 h-24 rounded-full bg-white/10 pointer-events-none" />
-        <div className="absolute top-1 right-10 w-10 h-10 rounded-full bg-white/10 pointer-events-none" />
-
-        {/* Close X Circle top-right */}
+    <div className="min-h-screen bg-[#0E6A3A] bg-gradient-to-b from-[#0E6A3A] via-[#136E3E] to-[#1D7F49] pb-20 text-white animate-sul-view-enter">
+      {/* Top Dark-Emerald Header Bar matching Screenshots */}
+      <header className="sticky top-0 z-30 h-13 bg-[#2D3D35] bg-gradient-to-r from-[#2D3D35] via-[#314A3E] to-[#264134] px-3 flex items-center justify-between shadow-sm">
         <button
           type="button"
-          onClick={() => onNavigate('home')}
-          aria-label="Close Profile"
-          className="absolute top-0 right-0 w-12 h-12 rounded-bl-full bg-white/85 hover:bg-white text-slate-600 flex items-center justify-center pl-1 pb-1 transition-colors"
+          onClick={() => (onBack ? onBack() : onNavigate('home'))}
+          aria-label={language === 'bn' ? 'পিছনে যান' : 'Back'}
+          className="w-9 h-9 rounded-full flex items-center justify-center text-white hover:bg-white/15 active:scale-95 transition-all"
         >
-          <X className="w-5 h-5" />
+          <ChevronLeft className="w-7 h-7 stroke-[2.4]" />
         </button>
+        <h1 className="font-bold text-xl tracking-wide text-white">
+          {language === 'bn' ? 'আমার অ্যাকাউন্ট' : 'My Account'}
+        </h1>
+        <div className="w-9 h-9" aria-hidden="true" />
+      </header>
 
-        <div className="relative z-10 flex items-center gap-4 max-w-xl mx-auto">
-          <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full bg-[#09090B] flex items-center justify-center shadow-lg shrink-0 border-2 border-white/15">
-            <span className="font-display font-black text-3xl sm:text-4xl text-[#ED6E0A]">
-              {initialLetter}
-            </span>
-          </div>
-          <div className="min-w-0">
-            <div className="text-base sm:text-lg font-bold text-[#111827] bg-white/15 backdrop-blur-xs px-3 py-0.5 rounded-md inline-block truncate max-w-full">
-              {session.username}
-            </div>
-            <div className="text-xs text-white/80 mt-1 font-medium tabular-nums">
-              {session.phone} · VIP 1
-            </div>
-          </div>
-        </div>
-      </div>
+      <div className="max-w-lg mx-auto">
+        {/* Top Silver-White VIP Member Card matching Screenshots */}
+        <section className="relative rounded-b-[22px] overflow-hidden bg-gradient-to-br from-[#F4F7F6] via-[#E9EFEE] to-[#D4DFDD] text-[#111827] shadow-[0_10px_28px_rgba(4,40,22,0.32)] px-4 pt-9 pb-5">
+          {/* Top-Right Red Check-In Ribbon Button ("সাইন ইন >") */}
+          <button
+            type="button"
+            onClick={() => openSubPanel('rewards')}
+            className="absolute top-0 right-0 z-10 h-9 pl-4 pr-3 rounded-bl-2xl bg-gradient-to-r from-[#E11D48] to-[#D62839] hover:brightness-105 active:scale-95 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow transition-all"
+          >
+            <CheckSquare className="w-4 h-4" />
+            <span>{language === 'bn' ? 'সাইন ইন' : 'Sign In'}</span>
+            <ChevronRight className="w-4 h-4" />
+          </button>
 
-      <div className="max-w-xl mx-auto px-2.5 pt-2.5 space-y-2.5">
-        {/* Main Wallet Bar with Refresh & Eye Toggle matching Screenshot 2 */}
-        <div className="bg-[#F2F3F5] rounded-md px-3.5 py-2.5 flex items-center justify-between border border-slate-200/80 shadow-2xs">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-[#ED6E0A]">
-              {language === 'bn' ? 'প্রধান ওয়ালেট' : 'Main Wallet'}
-            </span>
+          {/* Subtle Watermark Medal SVG on the right */}
+          <svg
+            viewBox="0 0 120 120"
+            className="absolute -right-4 top-8 w-36 h-36 text-[#B6C5C1]/35 pointer-events-none"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <circle cx="60" cy="48" r="36" />
+            <polygon points="60,24 67,41 85,42 71,53 76,71 60,61 44,71 49,53 35,42 53,41" fill="#E9EFEE" />
+          </svg>
+
+          {/* Profile Avatar + VIP Badge + Details Row */}
+          <div className="relative z-10 flex items-center gap-4">
+            <div className="relative w-22 h-22 sm:w-24 sm:h-24 rounded-full border-4 border-white shadow-md overflow-hidden bg-[#5B1C4E] shrink-0">
+              <img
+                src={AVATAR_PORTRAIT_SRC}
+                alt={session.username}
+                referrerPolicy="no-referrer"
+                className="absolute max-w-none w-[356%] h-[200%] -left-[238%] -top-[16%]"
+              />
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1">
+              {/* Silver VIP0 Pill */}
+              <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#8E9694] to-[#6E7674] text-white text-xs font-extrabold shadow-xs">
+                <Medal className="w-3.5 h-3.5 text-[#FFE066]" />
+                <span>VIP0</span>
+              </div>
+
+              {/* Bold Username + Copy */}
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 className="font-display font-extrabold text-lg sm:text-xl text-[#111827] truncate">
+                  {session.username}
+                </h2>
+                <button
+                  type="button"
+                  onClick={handleCopyUsername}
+                  aria-label={language === 'bn' ? 'ইউজারনেম কপি করুন' : 'Copy username'}
+                  className="text-[#1F2937] hover:text-[#0E6A3A] shrink-0 active:scale-90 transition-transform"
+                >
+                  {copiedUser ? (
+                    <Check className="w-4 h-4 text-emerald-600 stroke-[2.8]" />
+                  ) : (
+                    <Copy className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+
+              {/* Nickname Row with Inline Edit */}
+              <div className="flex items-center gap-1.5 text-xs sm:text-[13px] text-[#5F6966]">
+                {editingNickname ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      setEditingNickname(false);
+                    }}
+                    className="flex items-center gap-1"
+                  >
+                    <input
+                      type="text"
+                      value={nickname}
+                      onChange={(e) => setNickname(e.target.value)}
+                      autoFocus
+                      className="w-28 px-1.5 py-0.5 rounded bg-white border border-emerald-500 text-xs text-[#111827] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      aria-label="Save nickname"
+                      className="text-emerald-700 font-bold"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                  </form>
+                ) : (
+                  <>
+                    <span className="truncate">
+                      {language === 'bn' ? 'ডাকনাম:' : 'Nickname:'}{' '}
+                      <strong className="font-semibold text-[#4B5553]">{nickname}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEditingNickname(true)}
+                      aria-label={language === 'bn' ? 'ডাকনাম পরিবর্তন করুন' : 'Edit nickname'}
+                      className="text-[#6B7472] hover:text-[#0E6A3A]"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {/* Joined Date */}
+              <p className="text-xs sm:text-[13px] text-[#5F6966] tabular-nums">
+                {language === 'bn' ? 'যোগদান করেছেন:' : 'Joined:'}{' '}
+                <strong className="font-semibold text-[#4B5553]">{joinedDate}</strong>
+              </p>
+            </div>
+          </div>
+
+          {/* Live Balance Row + Refresh Button */}
+          <div className="relative z-10 mt-4 flex items-center justify-between px-1">
+            <div className="font-display font-extrabold text-[22px] sm:text-2xl text-[#3B4240] tabular-nums tracking-tight">
+              ৳ {session.balance.toFixed(2)}
+            </div>
             <button
               type="button"
               onClick={() => {
                 setRefreshing(true);
-                window.setTimeout(() => setRefreshing(false), 500);
+                window.setTimeout(() => setRefreshing(false), 550);
               }}
-              aria-label="Refresh wallet"
-              className="text-[#ED6E0A] p-1 rounded hover:bg-orange-100/60"
+              aria-label={language === 'bn' ? 'ব্যালেন্স রিফ্রেশ করুন' : 'Refresh balance'}
+              className="w-8 h-8 rounded-full hover:bg-black/5 flex items-center justify-center text-[#78827F]"
             >
-              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-5 h-5 ${refreshing ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+
+          {/* 3 White Pill Action Buttons: জমা দিন | উত্তোলন | আমার কার্ড */}
+          <div className="relative z-10 mt-4 grid grid-cols-3 gap-2.5">
+            <button
+              type="button"
+              onClick={() => onNavigate('deposit')}
+              className="h-9.5 rounded-full bg-gradient-to-b from-white to-[#EDF1F0] border border-white shadow-[0_3px_8px_rgba(15,23,42,0.12)] text-[#1F2937] font-bold text-xs sm:text-sm hover:brightness-98 active:scale-95 transition-all"
+            >
+              {language === 'bn' ? 'জমা দিন' : 'Deposit'}
             </button>
             <button
               type="button"
-              onClick={() => setHideBalance((prev) => !prev)}
-              aria-label="Toggle balance visibility"
-              className="text-[#ED6E0A] p-1 rounded hover:bg-orange-100/60"
+              onClick={() => onNavigate('withdraw')}
+              className="h-9.5 rounded-full bg-gradient-to-b from-white to-[#EDF1F0] border border-white shadow-[0_3px_8px_rgba(15,23,42,0.12)] text-[#1F2937] font-bold text-xs sm:text-sm hover:brightness-98 active:scale-95 transition-all"
             >
-              {hideBalance ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              {language === 'bn' ? 'উত্তোলন' : 'Withdraw'}
+            </button>
+            <button
+              type="button"
+              onClick={() => openSubPanel('bank_details')}
+              className="h-9.5 rounded-full bg-gradient-to-b from-white to-[#EDF1F0] border border-white shadow-[0_3px_8px_rgba(15,23,42,0.12)] text-[#1F2937] font-bold text-xs sm:text-sm hover:brightness-98 active:scale-95 transition-all"
+            >
+              {language === 'bn' ? 'আমার কার্ড' : 'My Card'}
             </button>
           </div>
-          <span className="font-display font-bold text-base text-slate-600 tabular-nums">
-            {hideBalance ? '৳ *.**' : `৳ ${session.balance.toFixed(2)}`}
+        </section>
+
+        {/* Gold Member Center Badge ("সদস্য সেন্টার") */}
+        <div className="px-4 pt-5 pb-3.5">
+          <span className="inline-block px-4 py-1 rounded-full bg-gradient-to-b from-[#FFF176] to-[#EDC11D] text-[#113D2B] font-extrabold text-xs sm:text-[13px] shadow-md">
+            {language === 'bn' ? 'সদস্য সেন্টার' : 'Member Center'}
           </span>
         </div>
 
-        {/* তহবিল (Funds) */}
-        <SectionCard title={language === 'bn' ? 'তহবিল' : 'Funds'}>
-          <TileButton
-            filled
-            icon={<ArrowDownToLine className="w-6 h-6" />}
-            label={language === 'bn' ? 'আমানত' : 'Deposit'}
-            onClick={() => onNavigate('deposit')}
-          />
-          <TileButton
-            filled
-            icon={<ArrowUpFromLine className="w-6 h-6" />}
-            label={language === 'bn' ? 'উত্তোলন' : 'Withdraw'}
-            onClick={() => onNavigate('withdraw')}
-          />
-        </SectionCard>
-
-        {/* ইতিহাস (History) */}
-        <SectionCard title={language === 'bn' ? 'ইতিহাস' : 'History'}>
-          <TileButton
-            icon={<History className="w-6 h-6" />}
-            label={language === 'bn' ? 'বাজি রেকর্ড' : 'Betting Record'}
-            onClick={() => openSubPanel('bet_record')}
-          />
-          <TileButton
-            icon={<Clock className="w-6 h-6" />}
-            label={language === 'bn' ? 'টার্নওভার' : 'Turnover'}
-            onClick={() => openSubPanel('turnover')}
-          />
-          <TileButton
-            icon={<ArrowLeftRight className="w-6 h-6" />}
-            label={language === 'bn' ? 'স্থানান্তর রেকর্ড' : 'Transfer Record'}
-            onClick={() => openSubPanel('transfer_record')}
-          />
-          <TileButton
-            icon={<Gift className="w-6 h-6" />}
-            label={language === 'bn' ? 'বোনাস' : 'Bonus'}
-            onClick={() => openSubPanel('bonus')}
-          />
-          <TileButton
-            icon={<RefreshCw className="w-6 h-6" />}
-            label={language === 'bn' ? 'লেনদেন রেকর্ড' : 'Transaction Record'}
-            onClick={() => openSubPanel('transaction_record')}
-          />
-        </SectionCard>
-
-        {/* ঘটনা (Events) */}
-        <SectionCard title={language === 'bn' ? 'ঘটনা' : 'Events'}>
-          <TileButton
-            icon={<HandCoins className="w-6 h-6" />}
-            label={language === 'bn' ? 'দাবি ভাউচার' : 'Claim Voucher'}
-            onClick={() => openSubPanel('claim_voucher')}
-          />
-          <TileButton
-            icon={<CalendarCheck2 className="w-6 h-6" />}
-            label={language === 'bn' ? 'পুরস্কার' : 'Rewards'}
-            onClick={() => openSubPanel('rewards')}
-          />
-        </SectionCard>
-
-        {/* প্রোফাইল (Profile) */}
-        <SectionCard title={language === 'bn' ? 'প্রোফাইল' : 'Profile'}>
-          <TileButton
-            icon={<UserCheck className="w-6 h-6" />}
-            label={language === 'bn' ? 'ব্যাক্তিগত তথ্য' : 'Personal Info'}
-            onClick={() => openSubPanel('personal_info')}
-          />
-          <TileButton
-            icon={<LockKeyhole className="w-6 h-6" />}
-            label={language === 'bn' ? 'পাসওয়ার্ড পরিবর্তন করুন' : 'Change Password'}
-            onClick={() => openSubPanel('change_password')}
-          />
-          <TileButton
-            icon={<UserCheck className="w-6 h-6" />}
-            label={language === 'bn' ? 'ব্যাংক বিবরণ' : 'Bank Details'}
-            onClick={() => openSubPanel('bank_details')}
-          />
-          <TileButton
-            icon={<Mail className="w-6 h-6" />}
-            label={language === 'bn' ? 'ইনবক্স বার্তা' : 'Inbox Messages'}
-            badge={unreadCount}
-            onClick={() => openSubPanel('inbox')}
-          />
-          <TileButton
-            icon={<Network className="w-6 h-6" />}
-            label={language === 'bn' ? 'সুপারিশ' : 'Referral'}
-            onClick={() => onNavigate('referral')}
-          />
-          <TileButton
-            icon={<Network className="w-6 h-6" />}
-            label="Referral Bonus"
-            onClick={() => onNavigate('referral')}
-          />
-        </SectionCard>
-
-        {/* যোগাযোগ করুন (Contact Us) */}
-        <SectionCard title={language === 'bn' ? 'যোগাযোগ করুন' : 'Contact Us'}>
-          <TileButton
-            icon={<Headphones className="w-6 h-6" />}
-            label={language === 'bn' ? '24/7 সমর্থন' : '24/7 Support'}
-            onClick={onOpenChat}
-          />
-          <TileButton
-            icon={<MessageCircle className="w-6 h-6" />}
-            label={language === 'bn' ? 'হোয়াটসঅ্যাপ' : 'WhatsApp'}
-            onClick={() => openSubPanel('contact_whatsapp')}
-          />
-          <TileButton
-            icon={<Send className="w-6 h-6" />}
-            label="Telegram"
-            onClick={() => openSubPanel('contact_telegram')}
-          />
-          <TileButton
-            icon={<Facebook className="w-6 h-6" />}
-            label={language === 'bn' ? 'ফেসবুক' : 'Facebook'}
-            onClick={() => openSubPanel('contact_facebook')}
-          />
-        </SectionCard>
-
-        {/* ডাউনলোড করুন (Download) */}
-        <SectionCard title={language === 'bn' ? 'ডাউনলোড করুন' : 'Download'}>
-          <TileButton
-            icon={<Smartphone className="w-6 h-6" />}
-            label={language === 'bn' ? 'অ্যান্ড্রয়েড ডাউনলোড করুন' : 'Android Download'}
-            onClick={onOpenAppDownload}
-          />
-        </SectionCard>
-
-        {/* Logout (প্রস্থান) */}
-        <button
-          type="button"
-          onClick={onLogout}
-          className="w-full py-3.5 rounded-md bg-[#F2F3F5] hover:bg-white border border-slate-200/80 text-[#1E2235] font-bold text-sm flex items-center justify-center gap-2.5 shadow-2xs transition-colors"
-        >
-          <LogOut className="w-5 h-5" />
-          <span>{language === 'bn' ? 'প্রস্থান' : 'Logout'}</span>
-        </button>
+        {/* 4×4 Circular Light-Sage Icon Grid matching Both Screenshots */}
+        <section className="px-3 grid grid-cols-4 gap-y-5 gap-x-2">
+          {memberTiles.map((tile) => (
+            <button
+              key={tile.id}
+              type="button"
+              onClick={tile.onClick}
+              className="flex flex-col items-center gap-2 text-center group"
+            >
+              <div className="relative w-14 h-14 sm:w-15 sm:h-15 rounded-full bg-gradient-to-b from-[#CDE6D2] to-[#B0D6B9] border-2 border-white/55 text-[#C89632] shadow-[inset_0_2px_6px_rgba(255,255,255,0.6),0_4px_10px_rgba(5,40,22,0.22)] flex items-center justify-center group-active:scale-92 transition-transform">
+                {tile.icon}
+                {tile.badge && tile.badge > 0 ? (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[21px] h-[21px] px-1 rounded-full bg-[#FF2438] text-white text-[11px] font-extrabold flex items-center justify-center shadow border border-white/70">
+                    {tile.badge}
+                  </span>
+                ) : null}
+              </div>
+              <span className="text-[12px] sm:text-[12.5px] font-bold text-white leading-[1.22] drop-shadow-xs">
+                {language === 'bn' ? tile.labelBn : tile.labelEn}
+              </span>
+            </button>
+          ))}
+        </section>
       </div>
 
-      {/* Interactive Sub-Panel Drawer / Modal */}
+      {/* Cohesive Emerald Sub-Panel Modal */}
       {subPanel && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/65">
-          <div className="w-full max-w-md rounded-xl bg-white overflow-hidden shadow-2xl max-h-[85vh] flex flex-col">
-            <div className="bg-[#182885] text-white px-4 py-3 flex items-center justify-between shrink-0">
-              <h4 className="font-bold text-sm">
-                {subPanel === 'bet_record' && (language === 'bn' ? 'বাজি রেকর্ড' : 'Betting Record')}
-                {subPanel === 'turnover' && (language === 'bn' ? 'টার্নওভার স্ট্যাটাস' : 'Turnover Status')}
-                {subPanel === 'transfer_record' && (language === 'bn' ? 'স্থানান্তর রেকর্ড' : 'Transfer Record')}
-                {subPanel === 'bonus' && (language === 'bn' ? 'বোনাস ইতিহাস' : 'Bonus History')}
-                {subPanel === 'transaction_record' && (language === 'bn' ? 'লেনদেন রেকর্ড' : 'Transaction Record')}
-                {subPanel === 'claim_voucher' && (language === 'bn' ? 'দাবি ভাউচার' : 'Claim Voucher')}
-                {subPanel === 'rewards' && (language === 'bn' ? 'দৈনিক পুরস্কার' : 'Daily Rewards')}
-                {subPanel === 'personal_info' && (language === 'bn' ? 'ব্যাক্তিগত তথ্য' : 'Personal Info')}
-                {subPanel === 'change_password' && (language === 'bn' ? 'পাসওয়ার্ড পরিবর্তন করুন' : 'Change Password')}
-                {subPanel === 'bank_details' && (language === 'bn' ? 'ব্যাংক বিবরণ' : 'Bank Details')}
-                {subPanel === 'inbox' && (language === 'bn' ? 'ইনবক্স বার্তা' : 'Inbox Messages')}
+        <div
+          className="fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white overflow-hidden shadow-2xl max-h-[85vh] flex flex-col">
+            <div className="bg-gradient-to-r from-[#0E6A3A] to-[#1D7F49] text-white px-4 py-3 flex items-center justify-between shrink-0">
+              <h4 className="font-bold text-sm sm:text-base">
+                {subPanel === 'bet_record' &&
+                  (language === 'bn' ? 'বাজির ইতিহাস' : 'Bet History')}
+                {subPanel === 'turnover' &&
+                  (language === 'bn' ? 'লাভ এবং লস / টার্নওভার' : 'Profit & Loss')}
+                {subPanel === 'transfer_record' &&
+                  (language === 'bn' ? 'জমা রেকর্ড' : 'Deposit Record')}
+                {subPanel === 'bonus' && (language === 'bn' ? 'রিবেট ও বোনাস' : 'Rebate & Bonus')}
+                {subPanel === 'transaction_record' &&
+                  (language === 'bn' ? 'লেনদেনের ইতিহাস' : 'Transaction History')}
+                {subPanel === 'claim_voucher' && (language === 'bn' ? 'মিশন ও ভাউচার' : 'Missions')}
+                {subPanel === 'rewards' &&
+                  (language === 'bn' ? 'আমার পুরস্কার ও সাইন ইন' : 'My Rewards')}
+                {subPanel === 'personal_info' &&
+                  (language === 'bn' ? 'আমার অ্যাকাউন্ট তথ্য' : 'Account Info')}
+                {subPanel === 'change_password' &&
+                  (language === 'bn' ? 'সুরক্ষা কেন্দ্র' : 'Security Center')}
+                {subPanel === 'bank_details' && (language === 'bn' ? 'আমার কার্ড' : 'My Card')}
+                {subPanel === 'inbox' && (language === 'bn' ? 'মেইল ইনবক্স' : 'Inbox Messages')}
                 {subPanel === 'contact_whatsapp' && 'WhatsApp Support'}
-                {subPanel === 'contact_telegram' && 'Telegram Official Channel'}
+                {subPanel === 'contact_telegram' && 'Telegram Channel'}
                 {subPanel === 'contact_facebook' && 'Facebook Community'}
               </h4>
               <button
@@ -405,7 +516,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                 aria-label="Close"
                 className="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4.5 h-4.5" />
               </button>
             </div>
 
@@ -422,7 +533,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                     (session.betRecords || []).map((b) => (
                       <div
                         key={b.id}
-                        className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between"
+                        className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between"
                       >
                         <div>
                           <div className="font-bold">{b.gameTitle}</div>
@@ -445,45 +556,53 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
               )}
 
               {subPanel === 'turnover' && (
-                <div className="space-y-3">
-                  <div className="rounded-lg bg-slate-50 border border-slate-200 p-3.5 space-y-2">
-                    <div className="flex justify-between">
-                      <span className="text-slate-600">
-                        {language === 'bn' ? 'মোট প্রয়োজনীয় টার্নওভার:' : 'Required Turnover:'}
-                      </span>
-                      <strong className="tabular-nums">
-                        ৳ {(session.turnoverRequired ?? 0).toFixed(2)}
-                      </strong>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-600">
-                        {language === 'bn' ? 'সম্পন্ন টার্নওভার:' : 'Completed Turnover:'}
-                      </span>
-                      <strong className="text-emerald-600 tabular-nums">
-                        ৳ {(session.turnoverCompleted ?? 0).toFixed(2)}
-                      </strong>
-                    </div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">
+                      {language === 'bn' ? 'মোট প্রয়োজনীয় টার্নওভার:' : 'Required Turnover:'}
+                    </span>
+                    <strong className="tabular-nums">
+                      ৳ {(session.turnoverRequired ?? 0).toFixed(2)}
+                    </strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">
+                      {language === 'bn' ? 'সম্পন্ন টার্নওভার:' : 'Completed Turnover:'}
+                    </span>
+                    <strong className="text-emerald-600 tabular-nums">
+                      ৳ {(session.turnoverCompleted ?? 0).toFixed(2)}
+                    </strong>
                   </div>
                 </div>
               )}
 
-              {(subPanel === 'transfer_record' || subPanel === 'transaction_record' || subPanel === 'bonus') && (
+              {(subPanel === 'transfer_record' ||
+                subPanel === 'transaction_record' ||
+                subPanel === 'bonus') && (
                 <div className="space-y-2">
-                  {transactions.filter((t) => (subPanel === 'bonus' ? t.bonus > 0 || t.type === 'voucher' || t.type === 'bonus' : true)).length === 0 ? (
+                  {transactions.filter((t) =>
+                    subPanel === 'bonus'
+                      ? t.bonus > 0 || t.type === 'voucher' || t.type === 'bonus'
+                      : subPanel === 'transfer_record'
+                      ? t.type === 'deposit'
+                      : true
+                  ).length === 0 ? (
                     <p className="text-center text-slate-500 py-6">
-                      {language === 'bn' ? 'কোনো রেকর্ড পাওয়া যায়নি।' : 'No records found.'}
+                      {language === 'bn' ? 'কোনো রেকর্ড পাওয়া যায়নি।' : 'No records found.'}
                     </p>
                   ) : (
                     transactions
                       .filter((t) =>
                         subPanel === 'bonus'
                           ? t.bonus > 0 || t.type === 'voucher' || t.type === 'bonus'
+                          : subPanel === 'transfer_record'
+                          ? t.type === 'deposit'
                           : true
                       )
                       .map((tx) => (
                         <div
                           key={tx.id}
-                          className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between"
+                          className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between"
                         >
                           <div>
                             <div className="font-bold">
@@ -502,7 +621,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                               {tx.type === 'withdraw' ? '-' : '+'}৳{tx.amount.toLocaleString()}
                             </div>
                             {tx.bonus > 0 && (
-                              <div className="text-[11px] text-[#ED6E0A] font-semibold">
+                              <div className="text-[11px] text-amber-600 font-semibold">
                                 +৳{tx.bonus} bonus
                               </div>
                             )}
@@ -523,28 +642,28 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                   }}
                   className="space-y-3"
                 >
-                  <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
                     {language === 'bn'
-                      ? 'প্রোমো কোড লিখুন: JOYA9100 (৳১০০) অথবা WELCOME500 (৳৫০০)'
-                      : 'Try promo codes: JOYA9100 (৳100) or WELCOME500 (৳500)'}
+                      ? 'প্রোমো কোড লিখুন: WELCOME500 (৳৫০০) অথবা 3XBET100 (৳১০০)'
+                      : 'Try promo codes: WELCOME500 (৳500) or 3XBET100 (৳100)'}
                   </div>
                   <input
                     type="text"
                     required
                     value={voucherCode}
                     onChange={(e) => setVoucherCode(e.target.value)}
-                    placeholder="JOYA9100"
-                    className="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm font-mono uppercase focus:outline-none focus:border-[#182885]"
+                    placeholder="WELCOME500"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-mono uppercase focus:outline-none focus:border-[#0E6A3A]"
                   />
                   <button
                     type="submit"
-                    className="w-full py-2.5 rounded-lg bg-[#ED6E0A] text-white font-bold"
+                    className="w-full py-2.5 rounded-xl bg-[#0E6A3A] text-white font-bold"
                   >
                     {language === 'bn' ? 'ভাউচার দাবি করুন' : 'Claim Voucher'}
                   </button>
                   {voucherMsg && (
                     <div
-                      className={`p-2.5 rounded-lg text-xs ${
+                      className={`p-2.5 rounded-xl text-xs ${
                         voucherMsg.ok
                           ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                           : 'bg-rose-50 text-rose-800 border border-rose-200'
@@ -558,12 +677,12 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
 
               {subPanel === 'rewards' && (
                 <div className="space-y-3 text-center py-2">
-                  <div className="w-12 h-12 rounded-full bg-orange-100 text-[#ED6E0A] mx-auto flex items-center justify-center">
-                    <Gift className="w-6 h-6" />
+                  <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-600 mx-auto flex items-center justify-center">
+                    <Gift className="w-7 h-7" />
                   </div>
-                  <p className="text-slate-700">
+                  <p className="text-slate-700 font-medium">
                     {language === 'bn'
-                      ? 'দৈনিক লগইন পুরস্কার হিসেবে আপনার অ্যাকাউন্টে ৳৫০ ফ্রি বোনাস দাবি করুন!'
+                      ? 'দৈনিক সাইন-ইন পুরস্কার হিসেবে আপনার অ্যাকাউন্টে ৳৫০ ফ্রি বোনাস সংগ্রহ করুন!'
                       : 'Claim your daily check-in reward of ৳50 bonus credit!'}
                   </p>
                   <button
@@ -572,12 +691,12 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                       const res = onClaimDailyReward();
                       setRewardMsg(res.message);
                     }}
-                    className="w-full py-2.5 rounded-lg bg-[#182885] text-white font-bold"
+                    className="w-full py-2.5 rounded-xl bg-[#0E6A3A] text-white font-bold"
                   >
                     {language === 'bn' ? '৳৫০ পুরস্কার সংগ্রহ করুন' : 'Collect ৳50 Reward'}
                   </button>
                   {rewardMsg && (
-                    <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
+                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
                       {rewardMsg}
                     </div>
                   )}
@@ -585,22 +704,32 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
               )}
 
               {subPanel === 'personal_info' && (
-                <div className="space-y-2.5 text-xs sm:text-sm">
-                  <div className="flex justify-between p-2.5 rounded bg-slate-50 border border-slate-200">
-                    <span className="text-slate-500">{language === 'bn' ? 'ইউজারনেম' : 'Username'}</span>
+                <div className="space-y-2.5">
+                  <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <span className="text-slate-500">
+                      {language === 'bn' ? 'ইউজারনেম' : 'Username'}
+                    </span>
                     <strong>{session.username}</strong>
                   </div>
-                  <div className="flex justify-between p-2.5 rounded bg-slate-50 border border-slate-200">
-                    <span className="text-slate-500">{language === 'bn' ? 'মোবাইল নম্বর' : 'Phone'}</span>
+                  <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <span className="text-slate-500">
+                      {language === 'bn' ? 'মোবাইল নম্বর' : 'Phone'}
+                    </span>
                     <strong className="tabular-nums">{session.phone}</strong>
                   </div>
-                  <div className="flex justify-between p-2.5 rounded bg-slate-50 border border-slate-200">
-                    <span className="text-slate-500">{language === 'bn' ? 'রেফারেল কোড' : 'Referral Code'}</span>
-                    <strong className="font-mono">{session.referralCode || 'GM45UR32984'}</strong>
+                  <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <span className="text-slate-500">
+                      {language === 'bn' ? 'রেফারেল কোড' : 'Referral Code'}
+                    </span>
+                    <strong className="font-mono">{session.referralCode || 'SUL777VIP'}</strong>
                   </div>
-                  <div className="flex justify-between p-2.5 rounded bg-slate-50 border border-slate-200">
-                    <span className="text-slate-500">{language === 'bn' ? 'স্ট্যাটাস' : 'Status'}</span>
-                    <strong className="text-emerald-600">{language === 'bn' ? 'ভেরিফাইড সদস্য' : 'Verified Member'}</strong>
+                  <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <span className="text-slate-500">
+                      {language === 'bn' ? 'স্ট্যাটাস' : 'Status'}
+                    </span>
+                    <strong className="text-emerald-600">
+                      {language === 'bn' ? 'ভেরিফাইড সদস্য (VIP0)' : 'Verified Member (VIP0)'}
+                    </strong>
                   </div>
                 </div>
               )}
@@ -620,19 +749,19 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                 >
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      {language === 'bn' ? 'বর্তমান পাসওয়ার্ড' : 'Current Password'}
+                      {language === 'bn' ? 'বর্তমান পাসওয়ার্ড' : 'Current Password'}
                     </label>
                     <input
                       type="password"
                       required
                       value={oldPass}
                       onChange={(e) => setOldPass(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      {language === 'bn' ? 'নতুন পাসওয়ার্ড' : 'New Password'}
+                      {language === 'bn' ? 'নতুন পাসওয়ার্ড' : 'New Password'}
                     </label>
                     <input
                       type="password"
@@ -640,18 +769,18 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                       minLength={4}
                       value={newPass}
                       onChange={(e) => setNewPass(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="w-full py-2.5 rounded-lg bg-[#182885] text-white font-bold"
+                    className="w-full py-2.5 rounded-xl bg-[#0E6A3A] text-white font-bold"
                   >
-                    {language === 'bn' ? 'পাসওয়ার্ড আপডেট করুন' : 'Update Password'}
+                    {language === 'bn' ? 'পাসওয়ার্ড আপডেট করুন' : 'Update Password'}
                   </button>
                   {passMsg && (
                     <div
-                      className={`p-2.5 rounded-lg text-xs ${
+                      className={`p-2.5 rounded-xl text-xs ${
                         passMsg.ok
                           ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                           : 'bg-rose-50 text-rose-800 border border-rose-200'
@@ -677,50 +806,36 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                   className="space-y-3"
                 >
                   <div className="grid grid-cols-2 gap-2">
-                    {(['Nagad', 'bKash'] as const).map((m) => {
-                      const isDisabled = m === 'Nagad' && !nagadEnabled;
-                      return (
-                        <button
-                          key={m}
-                          type="button"
-                          disabled={isDisabled}
-                          onClick={() => {
-                            if (!isDisabled) setBankMethod(m);
-                          }}
-                          className={`py-2 px-3 rounded-lg border font-bold text-xs flex items-center justify-center gap-2 ${
-                            isDisabled
-                              ? 'bg-slate-100 border-slate-200 text-slate-400 opacity-65 cursor-not-allowed'
-                              : bankMethod === m
-                              ? 'bg-[#182885] text-white border-[#182885]'
-                              : 'border-slate-300 text-slate-700'
-                          }`}
-                        >
-                          {m === 'Nagad' ? (
-                            <NagadLogoSvg className={`w-6 h-6 ${isDisabled ? 'grayscale' : ''}`} />
-                          ) : (
-                            <BkashLogoSvg className="w-6 h-6" />
-                          )}
-                          <span>
-                            {isDisabled
-                              ? language === 'bn'
-                                ? 'Nagad (বন্ধ)'
-                                : 'Nagad (Closed)'
-                              : m}
-                          </span>
-                        </button>
-                      );
-                    })}
+                    {(['Nagad', 'bKash'] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setBankMethod(m)}
+                        className={`py-2 px-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 ${
+                          bankMethod === m
+                            ? 'bg-[#0E6A3A] text-white border-[#0E6A3A]'
+                            : 'border-slate-300 text-slate-700'
+                        }`}
+                      >
+                        {m === 'Nagad' ? (
+                          <NagadLogoSvg className="w-6 h-6" />
+                        ) : (
+                          <BkashLogoSvg className="w-6 h-6" />
+                        )}
+                        <span>{m}</span>
+                      </button>
+                    ))}
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      {language === 'bn' ? 'ওয়ালেট নম্বর' : 'Wallet Number'}
+                      {language === 'bn' ? 'ওয়ালেট নম্বর' : 'Wallet Number'}
                     </label>
                     <input
                       type="tel"
                       required
                       value={bankNumber}
                       onChange={(e) => setBankNumber(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300 tabular-nums"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 tabular-nums"
                     />
                   </div>
                   <div>
@@ -732,22 +847,20 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                       required
                       value={bankHolder}
                       onChange={(e) => setBankHolder(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-300"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="w-full py-2.5 rounded-lg bg-[#ED6E0A] text-white font-bold"
+                    className="w-full py-2.5 rounded-xl bg-[#0E6A3A] text-white font-bold"
                   >
-                    {language === 'bn' ? 'ব্যাংক বিবরণ সংরক্ষণ করুন' : 'Save Bank Details'}
+                    {language === 'bn' ? 'কার্ড সংরক্ষণ করুন' : 'Save Card'}
                   </button>
                   {bankSaved && (
-                    <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-1.5">
+                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                       <span>
-                        {language === 'bn'
-                          ? 'ব্যাংক বিবরণ সংরক্ষিত হয়েছে!'
-                          : 'Bank details saved!'}
+                        {language === 'bn' ? 'ব্যাংক কার্ড সংরক্ষিত হয়েছে!' : 'Card saved!'}
                       </span>
                     </div>
                   )}
@@ -764,10 +877,10 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                     (session.inboxMessages || []).map((msg) => (
                       <div
                         key={msg.id}
-                        className="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-1"
+                        className="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <strong className="text-[#182885]">
+                          <strong className="text-[#0E6A3A]">
                             {language === 'bn' ? msg.titleBn : msg.titleEn}
                           </strong>
                           <span className="text-[10px] text-slate-500">{msg.createdAt}</span>
@@ -786,18 +899,9 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                 subPanel === 'contact_facebook') && (
                 <div className="space-y-3 text-center py-2">
                   <p className="text-slate-700 leading-relaxed">
-                    {subPanel === 'contact_whatsapp' &&
-                      (language === 'bn'
-                        ? 'আমাদের অফিসিয়াল হোয়াটসঅ্যাপ সাপোর্ট নম্বর: +880 1700-JOYA99 (২৪/৭ সক্রিয়)'
-                        : 'Official WhatsApp Support: +880 1700-JOYA99 (Active 24/7)')}
-                    {subPanel === 'contact_telegram' &&
-                      (language === 'bn'
-                        ? 'অফিসিয়াল টেলিগ্রাম চ্যানেল ও প্রোমো আপডেট: @Joya9_OfficialBD'
-                        : 'Official Telegram Channel & Promo Updates: @Joya9_OfficialBD')}
-                    {subPanel === 'contact_facebook' &&
-                      (language === 'bn'
-                        ? 'ফেসবুক অফিশিয়াল কমিউনিটি পেজ: fb.com/Joya9Bangla'
-                        : 'Official Facebook Page: fb.com/Joya9Bangla')}
+                    {language === 'bn'
+                      ? 'আমাদের অফিসিয়াল ২৪/৭ সাপোর্ট টিম সবসময় আপনার সহায়তায় প্রস্তুত।'
+                      : 'Our official 24/7 support team is ready to assist you.'}
                   </p>
                   <button
                     type="button"
@@ -805,7 +909,7 @@ export const MemberProfileView: React.FC<MemberProfileViewProps> = ({
                       setSubPanel(null);
                       onOpenChat();
                     }}
-                    className="w-full py-2.5 rounded-lg bg-[#ED6E0A] text-white font-bold"
+                    className="w-full py-2.5 rounded-xl bg-[#0E6A3A] text-white font-bold"
                   >
                     {language === 'bn' ? '২৪/৭ লাইভ চ্যাটে কথা বলুন' : 'Open 24/7 Live Chat'}
                   </button>

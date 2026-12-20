@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  CreditCard,
   Crown,
   Gift,
   Home,
   Mail,
   Megaphone,
   Menu,
+  RefreshCw,
   Search,
   Smartphone,
   Star,
@@ -13,12 +15,8 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { AdminPanelView } from './components/AdminPanelView';
-import { AgentDashboardView } from './components/AgentDashboardView';
 import { AuthModalTab, AuthWalletModal } from './components/AuthWalletModal';
-import { CompanyShareView } from './components/CompanyShareView';
 import { GameGrid } from './components/GameGrid';
-import { GamePlayModal } from './components/GamePlayModal';
 import { HeroCarousel } from './components/HeroCarousel';
 import { InfoFooterSection } from './components/InfoFooterSection';
 import {
@@ -28,17 +26,16 @@ import {
   Jaya9Logo,
 } from './components/JayaIcons';
 import { LiveChatWidget } from './components/LiveChatWidget';
-import { MemberDepositView } from './components/MemberDepositView';
 import { MemberNoticesModal, MemberNoticeType } from './components/MemberNoticesModal';
-import { MemberProfileView, ProfileSubPanel } from './components/MemberProfileView';
-import { MemberPromosView } from './components/MemberPromosView';
-import { MemberReferralView } from './components/MemberReferralView';
+import type { ProfileSubPanel } from './components/MemberProfileView';
 import { InfoModalType, PromoReferralModal } from './components/PromoReferralModal';
 import { SidebarDrawer } from './components/SidebarDrawer';
 import { EntryPopupsSequence } from './components/EntryPopupsSequence';
+import { FestiveSnowOverlay } from './components/FestiveSnowOverlay';
 import { SoulJackpotPromoSection } from './components/SoulJackpotPromoSection';
 import { DEFAULT_ADMIN_CONFIG } from './data/adminDefaults';
 import { CATEGORY_TABS, GAMES_CATALOG, UI_COPY } from './data/jaya9Data';
+
 import { toggleFavoriteGameId } from './utils/soulLobby';
 import {
   AgentApplication,
@@ -55,6 +52,37 @@ import {
   WalletTransaction,
 } from './types/jaya9';
 
+const AdminPanelView = React.lazy(() =>
+  import('./components/AdminPanelView').then((m) => ({ default: m.AdminPanelView }))
+);
+const AgentDashboardView = React.lazy(() =>
+  import('./components/AgentDashboardView').then((m) => ({ default: m.AgentDashboardView }))
+);
+const CompanyShareView = React.lazy(() =>
+  import('./components/CompanyShareView').then((m) => ({ default: m.CompanyShareView }))
+);
+const GamePlayModal = React.lazy(() =>
+  import('./components/GamePlayModal').then((m) => ({ default: m.GamePlayModal }))
+);
+const MemberDepositView = React.lazy(() =>
+  import('./components/MemberDepositView').then((m) => ({ default: m.MemberDepositView }))
+);
+const MemberProfileView = React.lazy(() =>
+  import('./components/MemberProfileView').then((m) => ({ default: m.MemberProfileView }))
+);
+const MemberPromosView = React.lazy(() =>
+  import('./components/MemberPromosView').then((m) => ({ default: m.MemberPromosView }))
+);
+const MemberReferralView = React.lazy(() =>
+  import('./components/MemberReferralView').then((m) => ({ default: m.MemberReferralView }))
+);
+
+const ViewLoadingFallback: React.FC = () => (
+  <div className="min-h-screen bg-[#0E6A3A] flex flex-col items-center justify-center text-white">
+    <div className="w-10 h-10 rounded-full border-[3px] border-white/25 border-t-[#FFE14D] animate-spin" />
+  </div>
+);
+
 const STORAGE_LANG_KEY = 'jaya9_lang';
 const STORAGE_USER_KEY = 'jaya9_demo_user';
 const STORAGE_TX_KEY = 'jaya9_wallet_txs';
@@ -65,6 +93,8 @@ const STORAGE_AGENT_APPS_KEY = 'joya9_agent_apps';
 const STORAGE_CURRENT_AGENT_ID_KEY = 'joya9_current_agent_id';
 
 export default function App() {
+  const [balanceSpinning, setBalanceSpinning] = useState(false);
+
   const [language, setLanguage] = useState<Language>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_LANG_KEY);
@@ -939,6 +969,7 @@ export default function App() {
 
   if (adminPageOpen) {
     return (
+      <React.Suspense fallback={<ViewLoadingFallback />}>
       <AdminPanelView
         language={language}
         onToggleLanguage={toggleLanguage}
@@ -1044,11 +1075,13 @@ export default function App() {
         }
         onExitAdmin={closeAdminPage}
       />
+      </React.Suspense>
     );
   }
 
   if (selectedGame) {
     return (
+      <React.Suspense fallback={<ViewLoadingFallback />}>
       <GamePlayModal
         game={selectedGame}
         language={language}
@@ -1065,6 +1098,7 @@ export default function App() {
         onSelectGame={(nextGame) => openGamePage(nextGame)}
         onClose={closeGamePage}
       />
+      </React.Suspense>
     );
   }
 
@@ -1074,14 +1108,20 @@ export default function App() {
     session &&
       (activeMemberView === 'deposit' ||
         activeMemberView === 'withdraw' ||
-        activeMemberView === 'referral')
+        activeMemberView === 'referral' ||
+        activeMemberView === 'profile' ||
+        activeMemberView === 'promotions')
   );
 
   return (
     <div
       className={`min-h-screen flex flex-col ${
         isFullscreenMemberPage
-          ? 'bg-white text-[#111827]'
+          ? activeMemberView === 'profile'
+            ? 'bg-[#0E6A3A] text-white'
+            : activeMemberView === 'promotions'
+            ? 'bg-[#9AD0B1] text-[#113D2B]'
+            : 'bg-white text-[#111827]'
           : isHomeLobby
           ? 'bg-gradient-to-b from-[#B9E2CA] via-[#A9D8BE] to-[#98CCA7] text-[#113D2B]'
           : 'bg-[#EEF7F1] text-[#113D2B]'
@@ -1129,11 +1169,48 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Sticky Emerald Header matching Screenshots 1–4 */}
+      {/* Main Sticky Emerald Header with Festive Garland Trim */}
       {!isFullscreenMemberPage && (
-      <header className="sticky top-0 z-30 bg-gradient-to-r from-[#388E67] via-[#409A71] to-[#348561] text-white border-b-2 border-[#E6CA69]/55 shadow-[0_3px_14px_rgba(17,77,50,0.3)]">
-        <div className="max-w-7xl mx-auto px-2.5 sm:px-5 h-12 md:h-14 flex items-center justify-between gap-2 md:gap-6">
-          {/* Left: SOUL777 Metallic Wordmark */}
+      <header className="sticky top-0 z-30 bg-gradient-to-r from-[#318560] via-[#3B966E] to-[#2C7B58] text-white border-b-2 border-[#F5D86E]/70 shadow-[0_4px_18px_rgba(14,72,46,0.38)] overflow-visible">
+        {/* Subtle festive top light shimmer */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(255,236,140,0.2),transparent_65%)]" />
+        </div>
+
+        {/* Left & Right Festive Pine + Bauble Bottom Garland Accents */}
+        <svg
+          viewBox="0 0 110 24"
+          className="pointer-events-none absolute -bottom-2.5 left-0 w-[92px] h-5 sm:w-[116px] sm:h-6 drop-shadow-[0_2px_3px_rgba(0,0,0,0.35)]"
+          aria-hidden="true"
+        >
+          <path d="M0 4 Q28 18 60 8 Q84 2 108 10" fill="none" stroke="#1E6B3A" strokeWidth="4" strokeLinecap="round" />
+          <path d="M2 10 L14 2 L24 12 L38 3 L50 13 L64 4 L78 12" fill="none" stroke="#2D9650" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="3" y="8" width="12" height="11" rx="2" fill="#E63946" stroke="#FFE680" strokeWidth="1" />
+          <line x1="9" y1="8" x2="9" y2="19" stroke="#FFE680" strokeWidth="1.6" />
+          <line x1="3" y1="13" x2="15" y2="13" stroke="#FFE680" strokeWidth="1.6" />
+          <circle cx="28" cy="14" r="3.6" fill="#FFD21E" stroke="#FFF8D0" strokeWidth="0.9" />
+          <circle cx="46" cy="13" r="3.2" fill="#FF4D5A" stroke="#FFD6DB" strokeWidth="0.8" />
+          <circle cx="67" cy="10" r="2.6" fill="#7CFFE0" />
+          <circle cx="88" cy="8" r="2.2" fill="#FFD21E" />
+        </svg>
+        <svg
+          viewBox="0 0 110 24"
+          className="pointer-events-none absolute -bottom-2.5 right-0 w-[92px] h-5 sm:w-[116px] sm:h-6 -scale-x-100 drop-shadow-[0_2px_3px_rgba(0,0,0,0.35)]"
+          aria-hidden="true"
+        >
+          <path d="M0 4 Q28 18 60 8 Q84 2 108 10" fill="none" stroke="#1E6B3A" strokeWidth="4" strokeLinecap="round" />
+          <path d="M2 10 L14 2 L24 12 L38 3 L50 13 L64 4 L78 12" fill="none" stroke="#2D9650" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="3" y="8" width="12" height="11" rx="2" fill="#E63946" stroke="#FFE680" strokeWidth="1" />
+          <line x1="9" y1="8" x2="9" y2="19" stroke="#FFE680" strokeWidth="1.6" />
+          <line x1="3" y1="13" x2="15" y2="13" stroke="#FFE680" strokeWidth="1.6" />
+          <circle cx="28" cy="14" r="3.6" fill="#FFD21E" stroke="#FFF8D0" strokeWidth="0.9" />
+          <circle cx="46" cy="13" r="3.2" fill="#9B5DE5" stroke="#EAD7FF" strokeWidth="0.8" />
+          <circle cx="67" cy="10" r="2.6" fill="#FFE66D" />
+          <circle cx="88" cy="8" r="2.2" fill="#FF5D73" />
+        </svg>
+
+        <div className="relative z-10 max-w-7xl mx-auto px-2 sm:px-5 h-12 md:h-14 flex items-center justify-between gap-1.5 md:gap-6">
+          {/* Left: SUL777 Metallic Wordmark */}
           <a
             href="#top"
             onClick={(e) => {
@@ -1145,7 +1222,7 @@ export default function App() {
             }}
             className="inline-flex items-center shrink-0"
           >
-            <Jaya9Logo className="h-8" />
+            <Jaya9Logo className="h-7 sm:h-8" />
           </a>
 
           {/* Desktop Center Nav Links */}
@@ -1206,7 +1283,7 @@ export default function App() {
             </button>
           </nav>
 
-          {/* Right Controls: Login/Register Pills (or Balance), BD Flag Language Switch, Hamburger Menu */}
+          {/* Right Controls: Festive Logged-In Icons OR Guest Login/Register Pills */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {session ? (
               <>
@@ -1214,20 +1291,59 @@ export default function App() {
                   type="button"
                   onClick={() => openMemberView('profile', 'inbox')}
                   aria-label="Inbox Messages"
-                  className="relative w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors"
+                  className="relative w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center text-[#FFE047] hover:scale-105 active:scale-95 transition-transform shrink-0"
                 >
-                  <Mail className="w-4 h-4" />
-                  {unreadInboxCount > 0 && (
-                    <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#FFE14D] ring-1 ring-[#2B825B]" />
-                  )}
+                  <Mail className="w-5 h-5 fill-[#FFE047]/25 drop-shadow-[0_1px_4px_rgba(255,224,71,0.45)]" />
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-0.5 rounded-full bg-[#FF2E3A] text-white text-[9px] font-black flex items-center justify-center ring-1 ring-white leading-none tabular-nums">
+                    {unreadInboxCount > 0 ? unreadInboxCount : 1}
+                  </span>
                 </button>
+
+                <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-black/35 border border-white/25 shadow-inner shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openMemberView('deposit')}
+                    className="flex items-center gap-1 text-white text-xs font-extrabold tabular-nums whitespace-nowrap"
+                  >
+                    <span className="w-4 h-4 rounded-full bg-gradient-to-b from-[#FFE659] to-[#E59800] text-[#7D4400] text-[10px] font-black flex items-center justify-center shadow-xs shrink-0">
+                      ৳
+                    </span>
+                    <span>{session.balance.toFixed(2)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={language === 'bn' ? 'ব্যালেন্স রিফ্রেশ করুন' : 'Refresh balance'}
+                    onClick={() => {
+                      setBalanceSpinning(true);
+                      window.setTimeout(() => setBalanceSpinning(false), 650);
+                    }}
+                    className="p-0.5 text-white/90 hover:text-[#FFE14D] transition-colors"
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${balanceSpinning ? 'animate-spin' : ''}`}
+                    />
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => openMemberView('deposit')}
-                  className="px-3 py-1 rounded-full bg-gradient-to-b from-[#FFF27A] to-[#F4C414] hover:brightness-105 text-[#113D2B] text-xs font-extrabold tabular-nums whitespace-nowrap shrink-0 flex items-center gap-1 shadow transition-all"
+                  aria-label={language === 'bn' ? 'ডিপোজিট' : 'Deposit'}
+                  className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center text-[#D7FF5A] hover:scale-105 active:scale-95 transition-transform shrink-0"
                 >
-                  <Wallet className="w-3.5 h-3.5" />
-                  <span>৳{session.balance.toFixed(0)}</span>
+                  <CreditCard className="w-5 h-5 drop-shadow-[0_1px_4px_rgba(215,255,90,0.4)]" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openMemberView('profile', 'rewards')}
+                  aria-label={language === 'bn' ? 'আমার পুরস্কার' : 'My Rewards'}
+                  className="relative w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center text-[#FFD942] animate-sul-float-gentle shrink-0"
+                >
+                  <Gift className="w-5 h-5 fill-[#FFD942]/30 drop-shadow-[0_0_8px_rgba(255,217,66,0.75)]" />
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-0.5 rounded-full bg-[#FF2E3A] text-white text-[9px] font-black flex items-center justify-center ring-1 ring-white leading-none animate-sul-badge-pop">
+                    4
+                  </span>
                 </button>
               </>
             ) : (
@@ -1235,14 +1351,14 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => openAuthPrompt('login')}
-                  className="px-3.5 sm:px-4 py-1.5 rounded-full bg-white hover:bg-emerald-50 text-[#23704D] text-xs sm:text-sm font-extrabold whitespace-nowrap shrink-0 shadow-xs active:scale-95 transition-all"
+                  className="px-3.5 sm:px-4 py-1.5 rounded-full bg-white hover:bg-emerald-50 text-[#23704D] text-xs sm:text-sm font-extrabold whitespace-nowrap shrink-0 shadow-[0_2px_10px_rgba(255,255,255,0.3)] active:scale-95 transition-all"
                 >
                   {copy.loginBtn}
                 </button>
                 <button
                   type="button"
                   onClick={() => openAuthPrompt('register')}
-                  className="px-3.5 sm:px-4 py-1.5 rounded-full bg-gradient-to-b from-[#FFF06B] via-[#FFD829] to-[#E5B800] hover:brightness-105 text-[#174F36] border border-[#FFF5A6] text-xs sm:text-sm font-extrabold whitespace-nowrap shrink-0 shadow active:scale-95 transition-all"
+                  className="px-3.5 sm:px-4 py-1.5 rounded-full bg-gradient-to-b from-[#FFF06B] via-[#FFD829] to-[#E5B800] hover:brightness-105 text-[#174F36] border border-[#FFF5A6] text-xs sm:text-sm font-extrabold whitespace-nowrap shrink-0 shadow-[0_0_12px_rgba(255,216,41,0.45)] active:scale-95 transition-all"
                 >
                   {copy.registerBtn}
                 </button>
@@ -1253,7 +1369,9 @@ export default function App() {
               type="button"
               onClick={toggleLanguage}
               aria-label={language === 'bn' ? 'ভাষা পরিবর্তন করুন' : 'Switch language'}
-              className="w-8 h-8 rounded-full flex items-center justify-center hover:scale-105 transition-transform shrink-0 ring-1 ring-white/40"
+              className={`${
+                session ? 'hidden sm:flex' : 'flex'
+              } w-8 h-8 rounded-full items-center justify-center hover:scale-105 transition-transform shrink-0 ring-1 ring-white/40`}
             >
               <BangladeshFlagIcon className="w-7 h-7" />
             </button>
@@ -1262,7 +1380,7 @@ export default function App() {
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label={language === 'bn' ? 'মেনু খুলুন' : 'Open menu'}
-              className="w-9 h-9 flex items-center justify-center text-white hover:bg-white/15 rounded-lg focus-visible:outline-2 focus-visible:outline-[#FFD21E] transition-colors shrink-0"
+              className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-white hover:bg-white/15 rounded-lg focus-visible:outline-2 focus-visible:outline-[#FFD21E] transition-colors shrink-0"
             >
               <Menu className="w-6 h-6" />
             </button>
@@ -1272,6 +1390,7 @@ export default function App() {
       )}
 
       {/* Main Content Area: Agent Dashboard OR Company Share Page OR Dedicated Game Page OR Member Pages OR Public Lobby */}
+      <React.Suspense fallback={<ViewLoadingFallback />}>
       {agentPageOpen ? (
         <AgentDashboardView
           language={language}
@@ -1414,6 +1533,7 @@ export default function App() {
           nagadEnabled={adminConfig.nagadEnabled}
           initialSubPanel={profileSubPanel}
           onClearInitialSubPanel={() => setProfileSubPanel(null)}
+          onBack={() => openMemberView('home')}
           onNavigate={(v) => openMemberView(v)}
           onOpenChat={() => setChatOpenSignal((n) => n + 1)}
           onOpenAppDownload={() => setInfoModal('app')}
@@ -1456,6 +1576,7 @@ export default function App() {
       ) : session && activeMemberView === 'promotions' ? (
         <MemberPromosView
           language={language}
+          onBack={() => openMemberView('home')}
           onApplyPromo={(bonusKey) => {
             setPreselectedPromoBonus(bonusKey);
             openMemberView('deposit');
@@ -1507,11 +1628,14 @@ export default function App() {
           {/* Hero Promotional Banner */}
           <HeroCarousel language={language} onAction={handleBannerAction} />
 
-          {/* Announcement Marquee Pill Bar matching Screenshot 1 */}
+          {/* Announcement Marquee Pill Bar with Festive Golden Glow */}
           <div className="max-w-7xl mx-auto px-2 sm:px-4 pt-0.5 pb-1.5">
-            <div className="bg-gradient-to-r from-[#2A7E5A] via-[#34946B] to-[#267552] border border-white/25 rounded-full text-white h-8 sm:h-9 px-2.5 flex items-center gap-2 overflow-hidden shadow-sm">
-              <span className="w-6 h-6 rounded-full bg-white/15 flex items-center justify-center shrink-0">
-                <Megaphone className="w-3.5 h-3.5 text-[#FFE14D]" aria-hidden="true" />
+            <div className="bg-gradient-to-r from-[#247351] via-[#319067] to-[#206B4A] border border-[#FFE57A]/60 rounded-full text-white h-8 sm:h-9 px-2.5 flex items-center gap-2 overflow-hidden shadow-[0_0_14px_rgba(255,214,68,0.22)]">
+              <span className="w-6 h-6 rounded-full bg-white/15 flex items-center justify-center shrink-0 animate-sul-float-gentle">
+                <Megaphone
+                  className="w-3.5 h-3.5 text-[#FFE14D] drop-shadow-[0_0_6px_rgba(255,225,77,0.75)]"
+                  aria-hidden="true"
+                />
               </span>
               <div className="flex-1 overflow-hidden relative">
                 <div className="animate-jaya-marquee text-xs sm:text-sm font-bold tracking-wide text-white whitespace-nowrap">
@@ -1551,7 +1675,7 @@ export default function App() {
                     }}
                     className={`py-2 px-1.5 rounded-xl border-2 flex flex-col items-center justify-center gap-1 transition-all duration-150 shrink-0 shadow-sm ${
                       isActive
-                        ? 'bg-gradient-to-b from-[#4BA97F] to-[#2F845F] text-[#FFE14D] border-white shadow-[0_4px_12px_rgba(18,75,49,0.3)]'
+                        ? 'bg-gradient-to-b from-[#4FB286] to-[#2C7F5B] text-[#FFE14D] border-[#FFF194] shadow-[0_0_14px_rgba(255,220,85,0.4),0_4px_12px_rgba(18,75,49,0.3)]'
                         : 'bg-gradient-to-b from-[#4EA67E]/90 to-[#398D68]/95 text-white border-white/25 hover:border-white/70'
                     }`}
                   >
@@ -1653,12 +1777,13 @@ export default function App() {
           />
         </main>
       )}
+      </React.Suspense>
 
-      {/* Signature 5-Tab Bottom Navigation Bar with Elevated Center Gold Deposit Button (Screenshots 1–4) */}
+      {/* Signature 5-Tab Bottom Navigation Bar with Glowing Elevated Gold Deposit Button */}
       {!isFullscreenMemberPage && (
       <nav
         aria-label={language === 'bn' ? 'প্রধান নেভিগেশন বার' : 'Primary Bottom Navigation'}
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-gradient-to-b from-[#3E9A71] to-[#23704D] border-t border-white/35 shadow-[0_-6px_22px_rgba(12,56,36,0.35)] grid grid-cols-5 items-end pb-1.5 px-1"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-gradient-to-b from-[#3A956D] to-[#206847] border-t border-[#FFE98E]/50 shadow-[0_-6px_22px_rgba(12,56,36,0.38)] grid grid-cols-5 items-end pb-1.5 px-1"
       >
         <button
           type="button"
@@ -1667,7 +1792,11 @@ export default function App() {
             activeMemberView === 'home' ? 'text-[#FFE14D]' : 'text-white/90 hover:text-white'
           }`}
         >
-          <Home className="w-5.5 h-5.5" />
+          <Home
+            className={`w-5.5 h-5.5 ${
+              activeMemberView === 'home' ? 'drop-shadow-[0_0_7px_rgba(255,225,77,0.65)]' : ''
+            }`}
+          />
           <span className="text-[11px] font-bold leading-none">
             {language === 'bn' ? 'হোম' : 'Home'}
           </span>
@@ -1688,19 +1817,27 @@ export default function App() {
           </span>
         </button>
 
-        {/* Center Elevated Circular Gold Deposit Button with +১৮৮৮ Badge */}
+        {/* Center Elevated Circular Gold Deposit Button with +১৮৮৮ Badge & Shimmer */}
         <div className="relative flex flex-col items-center justify-end h-full">
-          <span className="pointer-events-none absolute -top-9 right-0 z-20 px-1.5 py-[2px] rounded-md bg-gradient-to-b from-[#FF7833] to-[#E63B00] text-white font-display font-black text-[10px] leading-none shadow-md border border-white/60 whitespace-nowrap">
+          <span className="pointer-events-none absolute -top-9 right-0 z-20 px-1.5 py-[2px] rounded-md bg-gradient-to-b from-[#FF7833] to-[#E63B00] text-white font-display font-black text-[10px] leading-none shadow-md border border-white/60 whitespace-nowrap animate-sul-badge-pop">
             {language === 'bn' ? '+১৮৮৮' : '+1888'}
           </span>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-7 w-[72px] h-[72px] rounded-full bg-[#FFE257]/35 animate-sul-glow-pulse"
+          />
           <button
             type="button"
             onClick={() => openMemberView('deposit')}
             aria-label={language === 'bn' ? 'ডিপোজিট' : 'Deposit'}
-            className="absolute -top-6 w-16 h-16 rounded-full bg-gradient-to-b from-[#FFF475] via-[#FFD324] to-[#E0A800] border-[3px] border-[#FFF8B8] shadow-[0_6px_18px_rgba(12,56,36,0.45)] flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform"
+            className="absolute -top-6 overflow-hidden w-16 h-16 rounded-full bg-gradient-to-b from-[#FFF475] via-[#FFD324] to-[#E0A800] border-[3px] border-[#FFF8B8] shadow-[0_0_18px_rgba(255,214,68,0.55),0_6px_18px_rgba(12,56,36,0.45)] flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform"
           >
-            <Wallet className="w-6 h-6 text-[#1E75C8] fill-[#53A8F5]/40" />
-            <span className="text-[11px] font-black text-[#1A583B] leading-none">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-white/55 to-transparent -skew-x-12 animate-sul-light-sweep"
+            />
+            <Wallet className="relative z-10 w-6 h-6 text-[#1E75C8] fill-[#53A8F5]/40" />
+            <span className="relative z-10 text-[11px] font-black text-[#1A583B] leading-none">
               {language === 'bn' ? 'ডিপোজিট' : 'Deposit'}
             </span>
           </button>
@@ -1724,13 +1861,20 @@ export default function App() {
         <button
           type="button"
           onClick={() => openMemberView('profile')}
-          className={`flex flex-col items-center justify-center gap-0.5 py-1 transition-colors ${
+          className={`relative flex flex-col items-center justify-center gap-0.5 py-1 transition-colors ${
             activeMemberView === 'profile'
               ? 'text-[#FFE14D]'
               : 'text-white/90 hover:text-white'
           }`}
         >
-          <Crown className="w-5.5 h-5.5 text-[#FFD21E]" />
+          <span className="relative inline-flex">
+            <Crown className="w-5.5 h-5.5 text-[#FFD21E]" />
+            {session && (
+              <span className="absolute -top-1 -right-2.5 min-w-[15px] h-[15px] px-0.5 rounded-full bg-[#FF2E3A] text-white text-[9px] font-black flex items-center justify-center ring-1 ring-white leading-none">
+                4
+              </span>
+            )}
+          </span>
           <span className="text-[11px] font-bold leading-none">
             {language === 'bn' ? 'সদস্যরা' : 'Member'}
           </span>
@@ -1805,9 +1949,14 @@ export default function App() {
       />
 
       {/* Floating 24/7 Live Chat Support Widget */}
-      {!isFullscreenMemberPage && (
-        <LiveChatWidget language={language} externalOpenSignal={chatOpenSignal} />
-      )}
+      <LiveChatWidget
+        language={language}
+        externalOpenSignal={chatOpenSignal}
+        hideFloatingStack={isFullscreenMemberPage}
+      />
+
+      {/* Festive Falling Mini Christmas Trees, Snowflakes & Sparkles Overlay */}
+      <FestiveSnowOverlay active={isHomeLobby && !selectedGame && !adminPageOpen} />
 
       {/* Entry Popup Sequence: Splash -> Announcement (ঘোষণা) -> App Download */}
       <EntryPopupsSequence
