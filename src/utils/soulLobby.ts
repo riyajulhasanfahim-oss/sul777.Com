@@ -45,6 +45,7 @@ export function toggleFavoriteGameId(favorites: string[], gameId: string): strin
 
 export const BENGALI_GAME_TITLES: Record<string, string> = {
   'super-ace': 'সুপার এইস',
+  'super-ace-deluxe': 'সুপার এইস ডিলাক্স',
   'aviator-studio': 'এভিয়েটর',
   'money-coming': 'মানি কামিং',
   'call-of-honor': 'কল অফ অনার',

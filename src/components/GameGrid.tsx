@@ -2,6 +2,7 @@ import React from 'react';
 import { Star } from 'lucide-react';
 import { GameItem, Language } from '../types/jaya9';
 import { getGameDisplayTitle, getProviderShortLabel } from '../utils/soulLobby';
+import { GameWinPreviewOverlay, getGameWinPreview } from './GameWinPreviewOverlay';
 
 const renderArtEmblem = (game: GameItem) => {
   const key = game.artKey;
@@ -245,13 +246,14 @@ export const GameGrid: React.FC<{
         const displayTitle = getGameDisplayTitle(game, language);
         const providerShort = getProviderShortLabel(game.provider);
         const isAboveFold = idx < 6;
+        const preview = getGameWinPreview(idx);
 
         return (
           <div
             key={game.id}
-            className="cv-auto-card group relative flex flex-col rounded-xl overflow-hidden bg-[#297A55] shadow-[0_4px_12px_rgba(12,60,38,0.26)] border border-white/25 hover:border-[#FFD21E] transition-colors duration-150"
+            className="cv-auto-card group relative flex flex-col rounded-xl overflow-hidden bg-[#297A55] shadow-[0_4px_12px_rgba(12,60,38,0.26)] border border-[#FFE98E]/35 hover:border-[#FFD21E] transition-colors duration-150"
           >
-            {/* Clickable Card Artwork */}
+            {/* Clickable Card Artwork with smooth Ken Burns zoom + mini win-highlight loop */}
             <button
               type="button"
               onClick={() => onSelectGame(game)}
@@ -265,16 +267,43 @@ export const GameGrid: React.FC<{
                   loading={isAboveFold ? 'eager' : 'lazy'}
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                  className="w-full h-full object-cover animate-sul-card-kenburns group-hover:scale-110 transition-transform duration-200"
+                  style={{
+                    animationDuration: `${preview.kenBurnsDurationSec}s`,
+                    animationDelay: `${preview.kenBurnsDelaySec}s`,
+                  }}
                 />
               ) : (
-                <CustomArtworkCard game={game} />
+                <div
+                  className="w-full h-full animate-sul-card-kenburns"
+                  style={{
+                    animationDuration: `${preview.kenBurnsDurationSec}s`,
+                    animationDelay: `${preview.kenBurnsDelaySec}s`,
+                  }}
+                >
+                  <CustomArtworkCard game={game} />
+                </div>
               )}
 
+              {/* Animated mini win-highlight reel (MEGA WIN / WINNER / BIG WIN / coins) */}
+              <GameWinPreviewOverlay profile={preview} />
+
               {/* Top-left compact provider badge (solid translucent without costly per-card blur) */}
-              <span className="absolute top-1 left-1 z-10 px-1.5 py-[2px] rounded-sm bg-black/68 text-[9px] sm:text-[10px] font-display font-extrabold tracking-tight text-white leading-none shadow-xs">
+              <span className="absolute top-1 left-1 z-10 px-1.5 py-[2px] rounded-sm bg-black/72 text-[9px] sm:text-[10px] font-display font-extrabold tracking-tight text-white leading-none shadow-xs border border-white/15">
                 {providerShort}
               </span>
+
+              {/* Deluxe star ribbon stamp overlaid onto Super Ace logo artwork */}
+              {game.badgeText === 'DELUXE' && (
+                <div className="pointer-events-none absolute inset-x-0 bottom-1.5 z-20 flex justify-center">
+                  <span
+                    className="inline-flex items-center gap-0.5 rounded-full border border-[#FFE08A] bg-gradient-to-b from-[#FF3B30] via-[#C81010] to-[#7C0505] px-2.5 py-[2px] font-display text-[9px] sm:text-[10px] font-black italic tracking-wider text-white shadow-[0_2px_8px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.45)]"
+                  >
+                    <span>DELUXE</span>
+                    <span className="text-[#FFE45E] not-italic text-[10px] sm:text-[11px] leading-none">★</span>
+                  </span>
+                </div>
+              )}
             </button>
 
             {/* Top-right interactive Favorite Star Button */}

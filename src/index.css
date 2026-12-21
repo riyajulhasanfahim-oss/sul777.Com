@@ -209,6 +209,224 @@
   animation: sul-badge-pop 2.0s ease-in-out infinite;
 }
 
+@keyframes sul-card-kenburns {
+  0%, 100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  33% {
+    transform: scale(1.09) translate3d(-2%, -1.5%, 0);
+  }
+  66% {
+    transform: scale(1.06) translate3d(2%, 1%, 0);
+  }
+}
+
+@keyframes sul-win-reel {
+  0%, 34% {
+    opacity: 0;
+    transform: scale(0.76) translate3d(0, 8px, 0);
+  }
+  42% {
+    opacity: 1;
+    transform: scale(1.06) translate3d(0, -1px, 0);
+  }
+  48%, 74% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  82%, 100% {
+    opacity: 0;
+    transform: scale(1.12) translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes sul-win-backdrop {
+  0%, 33% {
+    opacity: 0;
+  }
+  42%, 75% {
+    opacity: 1;
+  }
+  84%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes sul-win-sunburst {
+  0% {
+    transform: rotate(0deg) scale(0.95);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.08);
+  }
+  100% {
+    transform: rotate(360deg) scale(0.95);
+  }
+}
+
+@keyframes sul-win-coin-a {
+  0%, 38% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.4);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(-24px, -22px, 0) scale(1.05);
+  }
+  72% {
+    opacity: 0.9;
+    transform: translate3d(-34px, -36px, 0) scale(0.85);
+  }
+  82%, 100% {
+    opacity: 0;
+    transform: translate3d(-38px, -42px, 0) scale(0.5);
+  }
+}
+
+@keyframes sul-win-coin-b {
+  0%, 40% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.4);
+  }
+  52% {
+    opacity: 1;
+    transform: translate3d(26px, -18px, 0) scale(1.05);
+  }
+  74% {
+    opacity: 0.9;
+    transform: translate3d(36px, -32px, 0) scale(0.85);
+  }
+  84%, 100% {
+    opacity: 0;
+    transform: translate3d(40px, -38px, 0) scale(0.5);
+  }
+}
+
+@keyframes sul-win-coin-c {
+  0%, 42% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.4);
+  }
+  56% {
+    opacity: 1;
+    transform: translate3d(18px, 22px, 0) scale(1);
+  }
+  75% {
+    opacity: 0.85;
+    transform: translate3d(28px, 34px, 0) scale(0.75);
+  }
+  85%, 100% {
+    opacity: 0;
+    transform: translate3d(32px, 38px, 0) scale(0.4);
+  }
+}
+
+@keyframes sul-win-amount-pop {
+  0%, 40% {
+    transform: scale(0.92);
+  }
+  52% {
+    transform: scale(1.08);
+  }
+  64% {
+    transform: scale(0.99);
+  }
+  72% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-sul-card-kenburns {
+  animation-name: sul-card-kenburns;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.animate-sul-win-reel {
+  animation-name: sul-win-reel;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+.animate-sul-win-backdrop {
+  animation-name: sul-win-backdrop;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: opacity;
+}
+
+.animate-sul-win-sunburst {
+  animation: sul-win-sunburst 7s linear infinite;
+  will-change: transform;
+}
+
+.animate-sul-win-coin-a {
+  animation-name: sul-win-coin-a;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+}
+
+.animate-sul-win-coin-b {
+  animation-name: sul-win-coin-b;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+}
+
+.animate-sul-win-coin-c {
+  animation-name: sul-win-coin-c;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+}
+
+.animate-sul-win-amount-pop {
+  animation-name: sul-win-amount-pop;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.sul-win-title-mega {
+  color: #fff27a;
+  -webkit-text-stroke: 0.7px #6b2200;
+  text-shadow:
+    0 2px 0 #9a3412,
+    0 3px 0 #5c1900,
+    0 0 12px rgba(255, 204, 0, 0.92),
+    0 2px 5px rgba(0, 0, 0, 0.65);
+}
+
+.sul-win-title-winner {
+  color: #fff7b2;
+  -webkit-text-stroke: 0.6px #592600;
+  text-shadow:
+    0 2px 0 #8a4300,
+    0 0 14px rgba(255, 224, 71, 0.95),
+    0 2px 5px rgba(0, 0, 0, 0.85);
+}
+
+.sul-win-title-jackpot {
+  color: #ffe24d;
+  -webkit-text-stroke: 0.7px #5c0a18;
+  text-shadow:
+    0 2px 0 #9f1239,
+    0 3px 0 #450a0a,
+    0 0 14px rgba(255, 196, 0, 0.92),
+    0 2px 5px rgba(0, 0, 0, 0.75);
+}
+
+.sul-win-num-shadow {
+  -webkit-text-stroke: 0.5px #3f1500;
+  text-shadow:
+    0 1.5px 0 #431407,
+    0 2.5px 0 rgba(0, 0, 0, 0.78),
+    0 0 9px rgba(255, 208, 42, 0.92),
+    0 2px 6px rgba(0, 0, 0, 0.92);
+}
+
 .animate-sul-spin-slow {
   animation: sul-spin-slow 8s linear infinite;
 }
@@ -229,7 +447,8 @@
   html {
     scroll-behavior: auto;
   }
-  .festive-rain-layer {
+  .festive-rain-layer,
+  .sul-win-preview-layer {
     display: none !important;
   }
   .animate-sul-view-enter,
@@ -244,6 +463,14 @@
   .animate-sul-light-sweep,
   .animate-sul-badge-pop,
   .animate-sul-spin-slow,
+  .animate-sul-card-kenburns,
+  .animate-sul-win-reel,
+  .animate-sul-win-backdrop,
+  .animate-sul-win-sunburst,
+  .animate-sul-win-coin-a,
+  .animate-sul-win-coin-b,
+  .animate-sul-win-coin-c,
+  .animate-sul-win-amount-pop,
   .animate-jaya-marquee,
   .animate-jaya-shimmer,
   .animate-jaya-bulb,
@@ -986,6 +1213,351 @@
 .animate-coh-float-bonus {
   animation: coh-float-bonus 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
+}
+
+/* Super Ace Deluxe: Stylish Flying Star Card Animations */
+@keyframes deluxe-star-charge {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  45% {
+    transform: scale(1.12);
+    filter: brightness(1.45) drop-shadow(0 0 14px rgba(253, 224, 71, 0.95));
+  }
+  100% {
+    transform: scale(1.04);
+    filter: brightness(1.2);
+  }
+}
+
+@keyframes deluxe-star-fly {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate3d(0px, 0px, 0) scale(0.75) rotate(0deg);
+    filter: brightness(1.1) drop-shadow(0 0 10px rgba(250, 204, 21, 0.9));
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate3d(calc(var(--fly-x, 0px) * 0.12), -24px, 0) scale(1.42) rotate(95deg);
+    filter: brightness(1.55) drop-shadow(0 0 22px rgba(255, 240, 120, 1));
+  }
+  58% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate3d(var(--mid-x, 60px), var(--mid-y, -160px), 0) scale(1.18) rotate(330deg);
+    filter: brightness(1.45) drop-shadow(0 0 18px rgba(253, 224, 71, 0.95));
+  }
+  88% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate3d(var(--fly-x, 120px), var(--fly-y, -260px), 0) scale(0.95) rotate(510deg);
+    filter: brightness(1.65) drop-shadow(0 0 20px rgba(255, 255, 190, 1));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate3d(var(--fly-x, 120px), var(--fly-y, -260px), 0) scale(0.55) rotate(540deg);
+    filter: brightness(2) drop-shadow(0 0 24px rgba(255, 255, 220, 1));
+  }
+}
+
+@keyframes deluxe-star-impact-ring {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.35);
+    border-width: 5px;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.4);
+    border-width: 1px;
+  }
+}
+
+@keyframes deluxe-star-slot-pop {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  30% {
+    transform: scale(1.24) rotate(-4deg);
+    filter: brightness(1.65) drop-shadow(0 0 24px rgba(255, 232, 95, 1));
+  }
+  65% {
+    transform: scale(1.06) rotate(2deg);
+    filter: brightness(1.3);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes deluxe-star-spark {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--sp-ang, 0deg)) translateY(0px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--sp-ang, 0deg)) translateY(-48px) scale(0.25);
+  }
+}
+
+.animate-deluxe-star-charge {
+  animation: deluxe-star-charge 0.36s ease-out both;
+  will-change: transform, filter;
+}
+
+.animate-deluxe-star-fly {
+  animation: deluxe-star-fly var(--fly-dur, 0.72s) cubic-bezier(0.22, 0.95, 0.36, 1) forwards;
+  will-change: transform, opacity, filter;
+}
+
+.animate-deluxe-star-impact-ring {
+  animation: deluxe-star-impact-ring 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-deluxe-star-slot-pop {
+  animation: deluxe-star-slot-pop 0.52s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  will-change: transform, filter;
+}
+
+.animate-deluxe-star-spark {
+  animation: deluxe-star-spark 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes deluxe-beam-ray {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 100;
+  }
+  18% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+  72% {
+    opacity: 0.95;
+    stroke-dashoffset: 0;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes deluxe-beam-glow {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.55;
+  }
+  70% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes deluxe-beam-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  65% {
+    opacity: 0.85;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+@keyframes deluxe-gold-twinkle {
+  0%, 100% {
+    opacity: 0.2;
+    transform: scale(0.6) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2) rotate(45deg);
+  }
+}
+
+.animate-deluxe-beam-ray {
+  stroke-dasharray: 100;
+  animation: deluxe-beam-ray 0.95s cubic-bezier(0.2, 0.85, 0.35, 1) forwards;
+}
+
+.animate-deluxe-beam-glow {
+  animation: deluxe-beam-glow 0.95s ease-out forwards;
+}
+
+.animate-deluxe-beam-burst {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: deluxe-beam-burst 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-deluxe-gold-twinkle {
+  animation: deluxe-gold-twinkle 1.9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Crazy Time Splash Spark, Flapper Tick & Winner Pulse */
+@keyframes ct-spark-spin {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg) scale(0.9);
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate(-50%, -50%) rotate(45deg) scale(1.18);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(90deg) scale(0.9);
+    opacity: 0.92;
+  }
+}
+
+@keyframes ct-flapper-tick {
+  0%, 100% {
+    transform: translateX(-50%) rotate(0deg);
+  }
+  30% {
+    transform: translateX(-50%) rotate(-14deg);
+  }
+  65% {
+    transform: translateX(-50%) rotate(6deg);
+  }
+}
+
+@keyframes ct-winner-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px #FEF08A, 0 0 12px rgba(254, 240, 138, 0.75);
+    filter: brightness(1.06);
+  }
+  50% {
+    box-shadow: 0 0 0 3px #FFFFFF, 0 0 22px rgba(250, 204, 21, 1);
+    filter: brightness(1.22);
+  }
+}
+
+.animate-ct-spark-spin {
+  animation: ct-spark-spin 1.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-ct-flapper-tick {
+  animation: ct-flapper-tick 0.19s ease-in-out infinite;
+  transform-origin: 50% 15%;
+  will-change: transform;
+}
+
+.animate-ct-winner-pulse {
+  animation: ct-winner-pulse 0.75s ease-in-out infinite;
+}
+
+@keyframes ct-host-idle {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate3d(2px, -3px, 0) rotate(0.7deg) scale(1.012);
+  }
+}
+
+@keyframes ct-host-walkin {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  100% {
+    transform: translate3d(20px, -2px, 0) rotate(2.8deg) scale(1.04);
+  }
+}
+
+@keyframes ct-host-push {
+  0% {
+    transform: translate3d(20px, -2px, 0) rotate(2.8deg) scale(1.04);
+  }
+  38% {
+    transform: translate3d(34px, -9px, 0) rotate(6.5deg) scale(1.06);
+  }
+  72% {
+    transform: translate3d(26px, 5px, 0) rotate(3.2deg) scale(1.03);
+  }
+  100% {
+    transform: translate3d(12px, 0, 0) rotate(1.1deg) scale(1.02);
+  }
+}
+
+@keyframes ct-host-watch {
+  0%, 100% {
+    transform: translate3d(6px, 0, 0) rotate(-0.8deg) scale(1.01);
+  }
+  50% {
+    transform: translate3d(9px, -4px, 0) rotate(1.2deg) scale(1.025);
+  }
+}
+
+@keyframes ct-host-celebrate {
+  0%, 100% {
+    transform: translate3d(8px, 0, 0) scale(1.02) rotate(0deg);
+  }
+  25% {
+    transform: translate3d(10px, -8px, 0) scale(1.05) rotate(2deg);
+  }
+  65% {
+    transform: translate3d(6px, -4px, 0) scale(1.04) rotate(-1.5deg);
+  }
+}
+
+@keyframes ct-reel-blur {
+  0% {
+    transform: translateY(-28%);
+    filter: blur(1.4px);
+  }
+  100% {
+    transform: translateY(28%);
+    filter: blur(1.4px);
+  }
+}
+
+.animate-ct-host-idle {
+  animation: ct-host-idle 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-ct-host-walkin {
+  animation: ct-host-walkin 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform;
+}
+
+.animate-ct-host-push {
+  animation: ct-host-push 0.72s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+  will-change: transform;
+}
+
+.animate-ct-host-watch {
+  animation: ct-host-watch 2.1s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-ct-host-celebrate {
+  animation: ct-host-celebrate 0.85s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-ct-reel-blur {
+  animation: ct-reel-blur 0.14s linear infinite;
+  will-change: transform, filter;
 }
 
 /* Hide scrollbars on horizontal category strip while keeping touch scroll smooth */

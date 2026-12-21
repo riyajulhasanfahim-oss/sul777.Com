@@ -13,6 +13,7 @@ import { MegaWheelGameView } from './games/MegaWheelGameView';
 import { MinesArcadeGameView } from './games/MinesArcadeGameView';
 import { MoneyComingGameView } from './games/MoneyComingGameView';
 import { PlinkoKenoGameView } from './games/PlinkoKenoGameView';
+import { SuperAceDeluxeGameView } from './games/SuperAceDeluxeGameView';
 import { SuperAceGameView } from './games/SuperAceGameView';
 
 interface GamePlayModalProps {
@@ -108,6 +109,21 @@ export const GamePlayModal: React.FC<GamePlayModalProps> = ({
       );
     }
 
+    if (game.id === 'super-ace-deluxe') {
+      return (
+        <SuperAceDeluxeGameView
+          game={game}
+          language={language}
+          balance={balance}
+          onUpdateBalance={onUpdateBalance}
+          onOpenDeposit={onOpenDeposit}
+          onOpenPromotions={onOpenPromotions}
+          onSelectGame={onSelectGame}
+          onClose={onClose}
+        />
+      );
+    }
+
     if (game.id === 'call-of-honor') {
       return <CallOfHonorGameView language={language} onClose={onClose} />;
     }
@@ -119,6 +135,7 @@ export const GamePlayModal: React.FC<GamePlayModalProps> = ({
           language={language}
           balance={balance}
           onUpdateBalance={onUpdateBalance}
+          onOpenDeposit={onOpenDeposit}
           onClose={onClose}
         />
       );
@@ -205,7 +222,9 @@ export const GamePlayModal: React.FC<GamePlayModalProps> = ({
 
   if (
     game.id === 'super-ace' ||
+    game.id === 'super-ace-deluxe' ||
     game.id === 'money-coming' ||
+    game.id === 'crazy-time' ||
     game.id === 'call-of-honor' ||
     game.id === 'aviator-studio' ||
     game.mode === 'crash'
