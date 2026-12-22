@@ -5,8 +5,8 @@ export const DEFAULT_ADMIN_CONFIG: PlatformControlConfig = {
   paymentNumbers: {
     bKash: '01884267928',
     Nagad: '',
-    Rocket: '01977-331144',
-    Upay: '01666-774420',
+    Rocket: '',
+    Upay: '',
   },
   nagadEnabled: false,
   minDeposit: 100,
@@ -16,7 +16,7 @@ export const DEFAULT_ADMIN_CONFIG: PlatformControlConfig = {
   sharePricePerPercent: 10000,
   shareMonthlyProfitPerPercent: 5000,
   agentFee: 1000,
-  autoApproveDeposits: true,
+  autoApproveDeposits: false,
   autoApproveShares: false,
   marqueeTextBn:
     'SUL777.COM  •  SUL777.BET  •  SUL777.VIP  •  প্রতিদিন চেক-ইন বোনাস ও তাৎক্ষণিক ডিপোজিট উত্তোলন  •  ২৪/৭ লাইভ সাপোর্ট  •',

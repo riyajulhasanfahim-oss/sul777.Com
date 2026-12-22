@@ -496,12 +496,15 @@ export const MultiBetOrb: React.FC<{
 /**
  * Exact 54-segment spinning Evolution Crazy Time wheel with golden rim, brass pegs,
  * authentic slice order, and the real photo CRAZY TIME red/gold center hub locked upright.
+ * Memoized so betting timer/chat updates never re-render the 54 wedges.
  */
-export const CrazyTimeStudioWheel: React.FC<{
+export const CrazyTimeStudioWheel = React.memo<{
   rotation: number;
   spinning: boolean;
+  wheelSvgRef?: React.RefObject<SVGSVGElement | null>;
+  flapperRef?: React.RefObject<HTMLDivElement | null>;
   onClick?: () => void;
-}> = ({ rotation, spinning, onClick }) => {
+}>(({ rotation, spinning, wheelSvgRef, flapperRef, onClick }) => {
   const total = WHEEL_SEGMENTS.length;
   const sliceDeg = 360 / total;
   const rOuter = 192;
@@ -525,13 +528,11 @@ export const CrazyTimeStudioWheel: React.FC<{
         }}
       >
         <svg
+          ref={wheelSvgRef}
           viewBox="0 0 400 400"
-          className="w-full h-full rounded-full will-change-transform"
+          className="w-full h-full rounded-full will-change-transform transform-gpu"
           style={{
             transform: `rotate(${rotation}deg)`,
-            transition: spinning
-              ? 'transform 4600ms cubic-bezier(0.14, 0.88, 0.16, 1)'
-              : 'none',
           }}
         >
           {/* Outer dark rim line */}
@@ -654,24 +655,88 @@ export const CrazyTimeStudioWheel: React.FC<{
           })}
         </svg>
 
-        {/* Stationary photo-grade red & gold CRAZY TIME center hub */}
+        {/* Original photo-grade crimson/emerald/gold ROYAL SPIN center medallion hub */}
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <img
-            src="/assets/crazy-time-hub.png"
-            alt="Crazy Time"
-            className="w-[33%] h-[33%] rounded-full object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]"
-            draggable={false}
-          />
+          <svg
+            viewBox="0 0 140 140"
+            className="w-[34%] h-[34%] drop-shadow-[0_5px_12px_rgba(0,0,0,0.75)]"
+            role="img"
+            aria-label="Royal Spin center emblem"
+          >
+            <defs>
+              <linearGradient id="hub-gold-bezel" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#FFF7C2" />
+                <stop offset="40%" stopColor="#E6B23A" />
+                <stop offset="78%" stopColor="#A16207" />
+                <stop offset="100%" stopColor="#FDE047" />
+              </linearGradient>
+              <radialGradient id="hub-enamel" cx="50%" cy="42%" r="60%">
+                <stop offset="0%" stopColor="#B91C1C" />
+                <stop offset="62%" stopColor="#7F1D1D" />
+                <stop offset="100%" stopColor="#3B0718" />
+              </radialGradient>
+            </defs>
+            <circle cx="70" cy="70" r="66" fill="url(#hub-gold-bezel)" stroke="#451A03" strokeWidth="3.5" />
+            <circle cx="70" cy="70" r="56" fill="url(#hub-enamel)" stroke="#FEF08A" strokeWidth="1.5" />
+            <circle cx="70" cy="70" r="49" fill="none" stroke="#FACC15" strokeWidth="0.9" strokeDasharray="3 4" opacity="0.7" />
+            {/* Tiny diamond stud rivets around bezel */}
+            {Array.from({ length: 12 }).map((_, i) => {
+              const rad = ((i * 30 - 90) * Math.PI) / 180;
+              return (
+                <circle
+                  key={i}
+                  cx={70 + 61 * Math.cos(rad)}
+                  cy={70 + 61 * Math.sin(rad)}
+                  r="2.2"
+                  fill="#FFFBEB"
+                />
+              );
+            })}
+            {/* Crown gem icon */}
+            <path d="M56,42 L61,32 L70,38 L79,32 L84,42 Z" fill="#FDE047" stroke="#713F12" strokeWidth="1" />
+            <text
+              x="70"
+              y="72"
+              textAnchor="middle"
+              fontFamily="'Playfair Display', Georgia, serif"
+              fontWeight="900"
+              fontSize="26"
+              letterSpacing="1"
+              fill="#FEF08A"
+              stroke="#450A0A"
+              strokeWidth="2.8"
+              style={{ paintOrder: 'stroke fill' }}
+            >
+              ROYAL
+            </text>
+            <text
+              x="70"
+              y="98"
+              textAnchor="middle"
+              fontFamily="Georgia, serif"
+              fontWeight="900"
+              fontSize="20"
+              letterSpacing="3.5"
+              fill="#FFFFFF"
+              stroke="#450A0A"
+              strokeWidth="2.2"
+              style={{ paintOrder: 'stroke fill' }}
+            >
+              SPIN
+            </text>
+          </svg>
         </div>
       </div>
 
-      {/* Top golden diamond flapper pointer */}
+      {/* Top golden diamond flapper pointer (physically deflected by every passing peg!) */}
       <div
-        className={`pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 z-20 ${
-          spinning ? 'animate-ct-flapper-tick' : ''
+        ref={flapperRef}
+        className={`pointer-events-none absolute -top-2.5 left-1/2 z-20 origin-[50%_18%] will-change-transform ${
+          spinning && !flapperRef ? 'animate-ct-flapper-tick' : ''
         }`}
+        style={{ transform: 'translateX(-50%) rotate(0deg)' }}
       >
-        <svg viewBox="0 0 36 32" className="w-7 h-6 drop-shadow-[0_3px_5px_rgba(0,0,0,0.7)]">
+        <svg viewBox="0 0 36 32" className="w-7 h-6 lg:w-10 lg:h-9 drop-shadow-[0_4px_7px_rgba(0,0,0,0.8)]">
           <path
             d="M18,2 L32,8 L18,30 L4,8 Z"
             fill="#FDE047"
@@ -684,4 +749,6 @@ export const CrazyTimeStudioWheel: React.FC<{
       </div>
     </button>
   );
-};
+});
+
+CrazyTimeStudioWheel.displayName = 'CrazyTimeStudioWheel';

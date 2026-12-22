@@ -15,7 +15,17 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
+import { auth } from './firebase';
 import { AuthModalTab, AuthWalletModal } from './components/AuthWalletModal';
+import { signOutRoyalSpin } from './components/games/royalSpinFirebase';
+import {
+  submitBkashDepositRequest,
+  subscribeUserDepositRequests,
+  subscribeUserWallet,
+  type DepositRequestRecord,
+} from './services/depositFirebase';
+import { BKASH_SEND_MONEY_NUMBER } from './services/depositValidation';
 import { GameGrid } from './components/GameGrid';
 import { HeroCarousel } from './components/HeroCarousel';
 import { InfoFooterSection } from './components/InfoFooterSection';
@@ -231,11 +241,24 @@ export default function App() {
         merged.autoApproveShares = false;
         localStorage.setItem('joya9_share_manual_v2', '1');
       }
+      if (!localStorage.getItem('joya9_deposit_manual_v1')) {
+        merged.paymentNumbers = {
+          bKash: BKASH_SEND_MONEY_NUMBER,
+          Nagad: '',
+          Rocket: '',
+          Upay: '',
+        };
+        merged.nagadEnabled = false;
+        merged.autoApproveDeposits = false;
+        localStorage.setItem('joya9_deposit_manual_v1', '1');
+      }
       return merged;
     } catch {
       return DEFAULT_ADMIN_CONFIG;
     }
   });
+  const [fbUser, setFbUser] = useState<FirebaseUser | null>(auth.currentUser);
+  const [fbDepositRequests, setFbDepositRequests] = useState<DepositRequestRecord[]>([]);
   const [membersRegistry, setMembersRegistry] = useState<MemberAccountRecord[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_MEMBERS_KEY);
@@ -295,6 +318,51 @@ export default function App() {
       ];
     });
   }, [session]);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      setFbUser(nextUser);
+      if (!nextUser) {
+        setFbDepositRequests([]);
+      }
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    if (!fbUser) return;
+    const unsubReqs = subscribeUserDepositRequests(fbUser.uid, (rows) => {
+      setFbDepositRequests(rows);
+      if (rows.length === 0) return;
+      const statusMap = new Map(rows.map((r) => [r.id, r.status]));
+      setTransactions((prev) =>
+        prev.map((tx) => {
+          const nextStatus = statusMap.get(tx.id);
+          return nextStatus && tx.status !== nextStatus ? { ...tx, status: nextStatus } : tx;
+        })
+      );
+    });
+    const unsubWallet = subscribeUserWallet(fbUser.uid, (wallet) => {
+      if (!wallet) return;
+      const syncKey = `joya9_wallet_synced_${fbUser.uid}`;
+      try {
+        const prevSynced = Number(localStorage.getItem(syncKey) || '0') || 0;
+        const delta = wallet.balance - prevSynced;
+        if (delta > 0) {
+          localStorage.setItem(syncKey, String(wallet.balance));
+          setSession((prev) =>
+            prev ? { ...prev, balance: Math.max(0, prev.balance + delta) } : prev
+          );
+        }
+      } catch {
+        // ignore storage errors
+      }
+    });
+    return () => {
+      unsubReqs();
+      unsubWallet();
+    };
+  }, [fbUser]);
 
   useEffect(() => {
     try {
@@ -616,10 +684,14 @@ export default function App() {
     setActiveCategory(id);
   };
 
-  const handleBannerAction = (target: 'deposit' | 'cricket' | 'crash') => {
+  const handleBannerAction = (target: 'deposit' | 'cricket' | 'crash' | 'casino' | 'slot' | 'referral' | 'promotions') => {
     closeGamePage();
     if (target === 'deposit') {
       openMemberView('deposit');
+    } else if (target === 'promotions') {
+      openMemberView('promotions');
+    } else if (target === 'referral') {
+      openMemberView('referral');
     } else if (target === 'cricket') {
       setActiveMemberView('home');
       setActiveCategory('cricket');
@@ -628,6 +700,14 @@ export default function App() {
       setActiveMemberView('home');
       setActiveCategory('crash');
       setDrawerActiveNav('crash');
+    } else if (target === 'casino') {
+      setActiveMemberView('home');
+      setActiveCategory('casino');
+      setDrawerActiveNav('casino');
+    } else if (target === 'slot') {
+      setActiveMemberView('home');
+      setActiveCategory('slot');
+      setDrawerActiveNav('slot');
     }
   };
 
@@ -664,41 +744,72 @@ export default function App() {
     });
   };
 
-  const handleDepositSuccess = (
+  const handleDepositSuccess = async (
     amount: number,
     bonus: number,
-    channel: WalletTransaction['channel'],
+    _channel: WalletTransaction['channel'],
     trxId: string,
-    subChannel?: WalletTransaction['subChannel']
-  ) => {
-    const autoCredit = adminConfig.autoApproveDeposits;
-    if (autoCredit) {
-      setSession((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          balance: prev.balance + amount + bonus,
-          bonusClaimed: prev.bonusClaimed + bonus,
-          turnoverRequired: (prev.turnoverRequired ?? 0) + amount + bonus,
-        };
-      });
-    }
-    setTransactions((prev) => [
-      {
-        id: `tx-${Date.now()}`,
-        type: 'deposit',
-        channel,
-        subChannel,
+    subChannel?: WalletTransaction['subChannel'],
+    senderPhone?: string
+  ): Promise<{ ok: boolean; error?: string; trxId?: string }> => {
+    try {
+      const saved = await submitBkashDepositRequest({
         amount,
         bonus,
         trxId,
-        status: autoCredit ? 'approved' : 'pending',
-        username: session?.username || 'Member',
-        phone: session?.phone,
-        createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      },
-      ...prev.slice(0, 49),
-    ]);
+        senderPhone,
+        minDeposit: adminConfig.minDeposit,
+        fallbackDisplayName: session?.username,
+      });
+
+      setTransactions((prev) => [
+        {
+          id: saved.id,
+          type: 'deposit',
+          channel: 'bKash',
+          subChannel,
+          amount: saved.amount,
+          bonus: saved.bonus,
+          trxId: saved.trxId,
+          status: 'pending',
+          username: session?.username || fbUser?.displayName || fbUser?.email || 'Member',
+          phone: senderPhone || session?.phone,
+          createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+        ...prev.filter((t) => t.id !== saved.id).slice(0, 49),
+      ]);
+      return { ok: true, trxId: saved.trxId };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg === 'AUTH_REQUIRED') {
+        return {
+          ok: false,
+          error:
+            language === 'bn'
+              ? 'ডিপোজিট অনুরোধ পাঠাতে আগে Google বা Gmail অ্যাকাউন্ট দিয়ে লগইন করুন।'
+              : 'Please sign in with Google or Gmail before submitting a deposit request.',
+        };
+      }
+      if (msg === 'DUPLICATE_OR_DENIED') {
+        return {
+          ok: false,
+          error:
+            language === 'bn'
+              ? 'এই TrxID দিয়ে ইতোমধ্যে একটি অনুরোধ জমা দেওয়া হয়েছে অথবা অনুমতি নেই।'
+              : 'This TrxID has already been submitted or permission was denied.',
+        };
+      }
+      if (msg.startsWith('VALIDATION:')) {
+        return { ok: false, error: msg.slice('VALIDATION:'.length) };
+      }
+      return {
+        ok: false,
+        error:
+          language === 'bn'
+            ? 'অনুরোধ জমা দেওয়া যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।'
+            : 'Could not submit deposit request. Please check your connection and try again.',
+      };
+    }
   };
 
   const handleWithdrawSuccess = (
@@ -869,6 +980,7 @@ export default function App() {
   };
 
   const handleAdminTxDecision = (txId: string, decision: 'approved' | 'rejected') => {
+    if (txId.startsWith('DEP-')) return;
     const target = transactions.find((t) => t.id === txId);
     if (!target || target.status === decision) return;
 
@@ -1543,6 +1655,7 @@ export default function App() {
           onChangePassword={handleChangePassword}
           onMarkInboxRead={handleMarkInboxRead}
           onLogout={() => {
+            void signOutRoyalSpin().catch(() => {});
             setSession(null);
             setActiveMemberView('home');
             setPendingMemberView(null);
@@ -1566,6 +1679,9 @@ export default function App() {
           minWithdraw={adminConfig.minWithdraw}
           nagadBonusPercent={adminConfig.nagadBonusPercent}
           reloadBonusPercent={adminConfig.reloadBonusPercent}
+          depositRequests={fbDepositRequests}
+          isFirebaseAuthenticated={Boolean(fbUser?.email)}
+          onOpenAuth={() => setAuthModal({ open: true, tab: 'login' })}
           onModeChange={(nextMode) => setActiveMemberView(nextMode)}
           onBack={() => openMemberView('home')}
           onOpenNotice={(t) => setNoticeModal(t)}
@@ -1922,6 +2038,7 @@ export default function App() {
         onDepositSuccess={handleDepositSuccess}
         onWithdrawSuccess={handleWithdrawSuccess}
         onLogout={() => {
+          void signOutRoyalSpin().catch(() => {});
           setSession(null);
           setActiveMemberView('home');
         }}

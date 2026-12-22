@@ -6,16 +6,32 @@ import {
   CheckCircle2,
   ChevronLeft,
   ClipboardList,
+  Clock,
   Copy,
+  Loader2,
   Lock,
   ShieldCheck,
   ThumbsUp,
   User,
   Wifi,
   X,
+  XCircle,
 } from 'lucide-react';
 import { Language, UserSession, WalletTransaction } from '../types/jaya9';
 import { MemberNoticeType } from './MemberNoticesModal';
+import {
+  BKASH_SEND_MONEY_NUMBER,
+  isDepositMethodEnabled,
+  isWithdrawChannelEnabled,
+  validateBkashDepositInput,
+} from '../services/depositValidation';
+import type { DepositRequestRecord } from '../services/depositFirebase';
+
+export interface DepositSubmitResult {
+  ok: boolean;
+  error?: string;
+  trxId?: string;
+}
 
 interface MemberDepositViewProps {
   mode: 'deposit' | 'withdraw';
@@ -28,6 +44,9 @@ interface MemberDepositViewProps {
   minWithdraw?: number;
   nagadBonusPercent?: number;
   reloadBonusPercent?: number;
+  depositRequests?: DepositRequestRecord[];
+  isFirebaseAuthenticated?: boolean;
+  onOpenAuth?: () => void;
   onModeChange: (mode: 'deposit' | 'withdraw') => void;
   onBack?: () => void;
   onOpenNotice: (type: MemberNoticeType) => void;
@@ -37,8 +56,9 @@ interface MemberDepositViewProps {
     bonus: number,
     channel: WalletTransaction['channel'],
     trxId: string,
-    subChannel?: WalletTransaction['subChannel']
-  ) => void;
+    subChannel?: WalletTransaction['subChannel'],
+    senderPhone?: string
+  ) => Promise<DepositSubmitResult | void> | DepositSubmitResult | void;
   onWithdrawSuccess: (
     amount: number,
     channel: WalletTransaction['channel'],
@@ -66,23 +86,22 @@ interface DepositMethodOption {
 
 const DEPOSIT_METHODS: DepositMethodOption[] = [
   {
-    id: 'send_nagad',
-    label: 'Send Money Nagad',
-    bonusText: '+1.5%',
-    channel: 'Nagad',
-    brand: 'nagad',
-    isSendMoney: true,
-  },
-  {
     id: 'send_bkash',
-    label: 'Send Money Bkash',
+    label: 'Send Money bKash',
     bonusText: '+1.5%',
     channel: 'bKash',
     brand: 'bkash',
     isSendMoney: true,
   },
+  {
+    id: 'send_nagad',
+    label: 'Send Money Nagad',
+    channel: 'Nagad',
+    brand: 'nagad',
+    isSendMoney: true,
+  },
   { id: 'nagad', label: 'NAGAD', channel: 'Nagad', brand: 'nagad' },
-  { id: 'bkash', label: 'Bkash', channel: 'bKash', brand: 'bkash' },
+  { id: 'bkash', label: 'bKash', channel: 'bKash', brand: 'bkash' },
   { id: 'rocket', label: 'ROCKET', channel: 'Rocket', brand: 'rocket' },
   { id: 'upay', label: 'UPAY', channel: 'Upay', brand: 'upay' },
   { id: 'usdt', label: 'USDT', channel: 'USDT', brand: 'usdt' },
@@ -343,25 +362,30 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
   preselectedBonus,
   paymentNumbers = {
     Nagad: '',
-    bKash: '01884267928',
-    Rocket: '01977-331144',
-    Upay: '01666-774420',
+    bKash: BKASH_SEND_MONEY_NUMBER,
+    Rocket: '',
+    Upay: '',
   },
   minDeposit = 100,
   minWithdraw = 100,
+  depositRequests = [],
+  isFirebaseAuthenticated = true,
+  onOpenAuth,
   onModeChange,
   onBack,
-  onOpenChat,
   onDepositSuccess,
   onWithdrawSuccess,
 }) => {
-  const [selectedMethodId, setSelectedMethodId] = useState<DepositMethodId>('send_nagad');
+  const [selectedMethodId, setSelectedMethodId] = useState<DepositMethodId>('send_bkash');
   const [amountInput, setAmountInput] = useState<string>('');
   const [promoChoice, setPromoChoice] = useState<'welcome' | 'none'>(
     preselectedBonus && preselectedBonus !== 'none' ? 'welcome' : 'none'
   );
   const [confirmStepOpen, setConfirmStepOpen] = useState(false);
   const [trxId, setTrxId] = useState('');
+  const [senderPhone, setSenderPhone] = useState(session.phone || '');
+  const [submittingDeposit, setSubmittingDeposit] = useState(false);
+  const [sheetError, setSheetError] = useState<string | null>(null);
   const [withdrawChannel, setWithdrawChannel] = useState<'bKash' | 'Nagad' | 'Rocket' | 'Upay'>(
     'bKash'
   );
@@ -377,8 +401,7 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
     }
   }, [preselectedBonus]);
 
-  const activeMethod =
-    DEPOSIT_METHODS.find((m) => m.id === selectedMethodId) || DEPOSIT_METHODS[0];
+  const activeMethod = DEPOSIT_METHODS[0];
   const numericAmount = Math.max(0, Number(amountInput) || 0);
   const isAmountValid = numericAmount >= minDeposit && numericAmount <= 50000;
 
@@ -387,15 +410,7 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
     promoChoice === 'welcome' && isAmountValid ? Math.min(3888, Math.round(numericAmount * 0.5)) : 0;
   const totalBonus = Math.round(numericAmount * methodBonusRate) + promoBonusAmount;
 
-  const getOfficialNumber = (option: DepositMethodOption) => {
-    if (option.brand === 'bkash') return paymentNumbers.bKash || '01884267928';
-    if (option.brand === 'nagad') return paymentNumbers.Nagad || '';
-    if (option.brand === 'rocket') return paymentNumbers.Rocket || '01977-331144';
-    if (option.brand === 'upay') return paymentNumbers.Upay || '01666-774420';
-    return 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE';
-  };
-
-  const officialNumber = getOfficialNumber(activeMethod);
+  const officialNumber = paymentNumbers.bKash || BKASH_SEND_MONEY_NUMBER;
 
   const handleCopyNumber = () => {
     if (!officialNumber) return;
@@ -408,6 +423,7 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
 
   const handleNextStep = () => {
     setFeedback(null);
+    setSheetError(null);
     if (!isAmountValid) {
       setFeedback({
         type: 'err',
@@ -421,21 +437,64 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
     setConfirmStepOpen(true);
   };
 
-  const handleConfirmDeposit = (e: React.FormEvent) => {
+  const handleConfirmDeposit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingDeposit) return;
     setFeedback(null);
-    const finalTrx = trxId.trim() || `TRX${Math.floor(1000000 + Math.random() * 8999999)}`;
-    onDepositSuccess(numericAmount, totalBonus, activeMethod.channel, finalTrx);
-    setTrxId('');
-    setConfirmStepOpen(false);
-    setAmountInput('');
-    setFeedback({
-      type: 'ok',
-      text:
+    setSheetError(null);
+
+    if (!isFirebaseAuthenticated) {
+      setSheetError(
         language === 'bn'
-          ? `${activeMethod.label}-এ ৳${numericAmount.toLocaleString()} জমা অনুরোধ সফল হয়েছে! (TrxID: ${finalTrx})`
-          : `Deposit of ৳${numericAmount.toLocaleString()} via ${activeMethod.label} submitted!`,
+          ? 'ডিপোজিট অনুরোধ পাঠাতে আগে আপনার Google অথবা Gmail অ্যাকাউন্টে লগইন করুন।'
+          : 'Please sign in with Google or Gmail before submitting a deposit request.'
+      );
+      return;
+    }
+
+    const validation = validateBkashDepositInput({
+      amount: numericAmount,
+      bonus: totalBonus,
+      trxId,
+      minDeposit,
     });
+    if (!validation.ok) {
+      setSheetError(language === 'bn' ? validation.errorBn : validation.errorEn);
+      return;
+    }
+
+    setSubmittingDeposit(true);
+    try {
+      const result = await onDepositSuccess(
+        numericAmount,
+        validation.bonus,
+        'bKash',
+        validation.trxId,
+        undefined,
+        senderPhone.trim()
+      );
+      if (result && result.ok === false) {
+        setSheetError(
+          result.error ||
+            (language === 'bn'
+              ? 'অনুরোধ পাঠানো যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।'
+              : 'Could not submit request. Please try again.')
+        );
+        return;
+      }
+      setTrxId('');
+      setConfirmStepOpen(false);
+      setAmountInput('');
+      setFeedback({
+        type: 'ok',
+        text:
+          language === 'bn'
+            ? `বিকাশ সেন্ড মানি (৳${numericAmount.toLocaleString()}) অনুরোধ পেন্ডিং আছে! TrxID: ${validation.trxId}। এডমিন যাচাই করে অনুমোদন দিলে ব্যালেন্স আপনার ওয়ালেটে যুক্ত হবে।`
+            : `Your bKash Send Money request (৳${numericAmount.toLocaleString()}, TrxID: ${validation.trxId}) is Pending. Balance will be added after admin approval.`,
+      });
+    } finally {
+      setSubmittingDeposit(false);
+    }
   };
 
   const handleWithdrawSubmit = (e: React.FormEvent) => {
@@ -540,25 +599,36 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
 
             <div className="grid grid-cols-4 gap-2">
               {DEPOSIT_METHODS.map((option) => {
-                const selected = option.id === selectedMethodId;
+                const enabled = isDepositMethodEnabled(option.id);
+                const selected = enabled && option.id === selectedMethodId;
                 return (
                   <button
                     key={option.id}
                     type="button"
+                    disabled={!enabled}
+                    aria-disabled={!enabled}
                     onClick={() => {
+                      if (!enabled) return;
                       setSelectedMethodId(option.id);
                       setFeedback(null);
                     }}
                     className={`relative rounded-xl border bg-white px-1 pt-2.5 pb-2 flex flex-col items-center justify-between min-h-[108px] transition-all overflow-hidden ${
-                      selected
+                      !enabled
+                        ? 'border-slate-200 bg-slate-50 opacity-55 grayscale cursor-not-allowed'
+                        : selected
                         ? 'border-[#F43F5E] shadow-[0_2px_10px_rgba(244,63,94,0.16)]'
                         : 'border-slate-200 hover:border-slate-300'
                     }`}
                   >
-                    {/* Orange thumbs-up ribbon corner badge matching screenshot */}
-                    <span className="absolute top-0 left-0 w-4 h-5 bg-gradient-to-b from-[#FB923C] to-[#EA580C] text-white rounded-br-md flex items-center justify-center shadow-xs">
-                      <ThumbsUp className="w-2.5 h-2.5 fill-white" />
-                    </span>
+                    {enabled ? (
+                      <span className="absolute top-0 left-0 w-4 h-5 bg-gradient-to-b from-[#FB923C] to-[#EA580C] text-white rounded-br-md flex items-center justify-center shadow-xs">
+                        <ThumbsUp className="w-2.5 h-2.5 fill-white" />
+                      </span>
+                    ) : (
+                      <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-slate-700 text-white text-[8px] font-bold leading-none">
+                        {language === 'bn' ? 'বন্ধ' : 'Closed'}
+                      </span>
+                    )}
 
                     <div className="flex-1 flex items-center justify-center mt-0.5">
                       <MethodIconBadge option={option} />
@@ -567,19 +637,26 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
                     <div className="w-full text-center mt-1 leading-tight">
                       <p
                         className={`text-[10.5px] font-bold line-clamp-2 ${
-                          selected ? 'text-[#E11D48]' : 'text-[#1F2937]'
+                          !enabled
+                            ? 'text-slate-500'
+                            : selected
+                            ? 'text-[#E11D48]'
+                            : 'text-[#1F2937]'
                         }`}
                       >
                         {option.label}
                       </p>
-                      {option.bonusText && (
+                      {enabled && option.bonusText ? (
                         <p className="text-[10px] font-extrabold text-[#E11D48] mt-0.5">
                           {option.bonusText}
                         </p>
-                      )}
+                      ) : !enabled ? (
+                        <p className="text-[9px] font-semibold text-slate-500 mt-0.5">
+                          {language === 'bn' ? 'আপাতত বন্ধ' : 'Unavailable'}
+                        </p>
+                      ) : null}
                     </div>
 
-                    {/* Selected Red Corner Check Triangle */}
                     {selected && (
                       <span className="absolute bottom-0 right-0 w-0 h-0 border-l-[18px] border-l-transparent border-b-[18px] border-b-[#F43F5E]">
                         <Check className="w-2.5 h-2.5 text-white stroke-[3] absolute -left-3 top-[6px]" />
@@ -588,6 +665,41 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
                   </button>
                 );
               })}
+            </div>
+
+            {/* Active bKash Send Money Number Card */}
+            <div className="rounded-xl bg-[#FDF2F8] border-2 border-[#E2136E]/35 px-3.5 py-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-[#9D174D]">
+                  {language === 'bn'
+                    ? 'বিকাশ সেন্ড মানি (Send Money) নম্বর'
+                    : 'bKash Send Money Number'}
+                </p>
+                <p className="font-mono font-black text-lg text-[#111827] tracking-wide tabular-nums">
+                  {officialNumber}
+                </p>
+                <p className="text-[10.5px] text-slate-600 mt-0.5">
+                  {language === 'bn'
+                    ? 'অন্য সব পেমেন্ট অপশন আপাতত বন্ধ আছে। পেমেন্টের পর TrxID জমা দিন।'
+                    : 'All other payment channels are currently closed. Submit your TrxID after payment.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyNumber}
+                className="px-3 py-2 rounded-lg bg-[#E2136E] hover:bg-[#BE185D] text-white text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-xs"
+              >
+                {copiedNum ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>
+                  {copiedNum
+                    ? language === 'bn'
+                      ? 'কপি হয়েছে'
+                      : 'Copied'
+                    : language === 'bn'
+                    ? 'কপি করুন'
+                    : 'Copy'}
+                </span>
+              </button>
             </div>
           </section>
 
@@ -739,6 +851,72 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
             </div>
           </section>
 
+          {/* Section 6: User's Recent bKash Deposit Requests (Live Status) */}
+          {depositRequests.length > 0 && (
+            <section className="space-y-2.5 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-[#2E8E67]" />
+                  <h2 className="text-[14px] font-bold text-[#374151]">
+                    {language === 'bn'
+                      ? 'আপনার সাম্প্রতিক ডিপোজিট অনুরোধ'
+                      : 'Your Recent Deposit Requests'}
+                  </h2>
+                </div>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {depositRequests.length}
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                {depositRequests.slice(0, 8).map((req) => (
+                  <div
+                    key={req.id}
+                    className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-[#111827] flex items-center gap-1.5 flex-wrap">
+                        <span>bKash Send Money</span>
+                        <span className="font-mono text-[11px] text-slate-600">
+                          {req.trxId}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                        ৳{req.amount.toLocaleString()}
+                        {req.bonus > 0 ? ` (+৳${req.bonus.toLocaleString()} bonus)` : ''}
+                        {req.createdAt
+                          ? ` · ${req.createdAt.toLocaleString('en-GB', {
+                              day: '2-digit',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}`
+                          : ''}
+                      </div>
+                    </div>
+
+                    {req.status === 'pending' ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-amber-100 text-amber-800 font-bold text-[10.5px] shrink-0">
+                        <Clock className="w-3 h-3" />
+                        <span>{language === 'bn' ? 'পেন্ডিং' : 'Pending'}</span>
+                      </span>
+                    ) : req.status === 'approved' ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10.5px] shrink-0">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>{language === 'bn' ? 'অনুমোদিত' : 'Approved'}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-rose-100 text-rose-700 font-bold text-[10.5px] shrink-0">
+                        <XCircle className="w-3 h-3" />
+                        <span>{language === 'bn' ? 'বাতিল' : 'Rejected'}</span>
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Sticky Bottom Full-Width Next ("পরবর্তী") Button */}
           <div className="fixed inset-x-0 bottom-0 z-30 bg-white/95 border-t border-slate-200 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
             <div className="max-w-lg mx-auto">
@@ -769,20 +947,35 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
           </div>
 
           <div className="grid grid-cols-4 gap-2">
-            {(['bKash', 'Nagad', 'Rocket', 'Upay'] as const).map((ch) => (
-              <button
-                key={ch}
-                type="button"
-                onClick={() => setWithdrawChannel(ch)}
-                className={`py-2.5 rounded-xl border text-xs font-bold transition-colors ${
-                  withdrawChannel === ch
-                    ? 'border-[#F43F5E] bg-[#FFF1F2] text-[#E11D48]'
-                    : 'border-slate-200 bg-white text-slate-700'
-                }`}
-              >
-                {ch}
-              </button>
-            ))}
+            {(['bKash', 'Nagad', 'Rocket', 'Upay'] as const).map((ch) => {
+              const enabled = isWithdrawChannelEnabled(ch);
+              return (
+                <button
+                  key={ch}
+                  type="button"
+                  disabled={!enabled}
+                  aria-disabled={!enabled}
+                  onClick={() => {
+                    if (!enabled) return;
+                    setWithdrawChannel(ch);
+                  }}
+                  className={`py-2.5 rounded-xl border text-xs font-bold transition-colors ${
+                    !enabled
+                      ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                      : withdrawChannel === ch
+                      ? 'border-[#F43F5E] bg-[#FFF1F2] text-[#E11D48]'
+                      : 'border-slate-200 bg-white text-slate-700'
+                  }`}
+                >
+                  <div>{ch}</div>
+                  {!enabled && (
+                    <div className="text-[9px] font-semibold text-slate-400">
+                      {language === 'bn' ? 'বন্ধ' : 'Closed'}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
           <div className="space-y-1.5">
@@ -861,57 +1054,106 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
               </button>
             </div>
 
-            {officialNumber ? (
-              <div className="rounded-xl bg-[#F0F9F4] border border-[#2E8E67]/30 px-3.5 py-3 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold text-[#0E6A47]">
-                    {language === 'bn' ? 'অফিসিয়াল সেন্ড মানি নম্বর:' : 'Official Wallet Number:'}
-                  </p>
-                  <p className="font-mono font-extrabold text-base text-[#111827] truncate">
-                    {officialNumber}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCopyNumber}
-                  className="px-3 py-1.5 rounded-lg bg-[#2E8E67] text-white text-xs font-bold flex items-center gap-1 shrink-0"
-                >
-                  {copiedNum ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedNum ? (language === 'bn' ? 'কপি' : 'Copied') : (language === 'bn' ? 'কপি' : 'Copy')}</span>
-                </button>
-              </div>
-            ) : (
-              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-3 text-xs text-amber-900 space-y-2">
-                <p>
+            <div className="rounded-xl bg-[#FDF2F8] border border-[#E2136E]/30 px-3.5 py-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-[#9D174D]">
                   {language === 'bn'
-                    ? 'এই মুহূর্তে নগদ নম্বর আপডেট হচ্ছে। দ্রুত নম্বরের জন্য লাইভ সাপোর্টে যোগাযোগ করুন বা bKash নির্বাচন করুন।'
-                    : 'Nagad number is currently updating. Please contact Live Support or choose bKash.'}
+                    ? 'বিকাশ সেন্ড মানি (Send Money) নম্বর:'
+                    : 'bKash Send Money Number:'}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmStepOpen(false);
-                    onOpenChat();
-                  }}
-                  className="text-xs font-bold text-[#0E6A47] underline"
-                >
-                  {language === 'bn' ? 'লাইভ সাপোর্ট খুলুন' : 'Open Live Support'}
-                </button>
+                <p className="font-mono font-extrabold text-base text-[#111827] truncate">
+                  {officialNumber}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyNumber}
+                className="px-3 py-1.5 rounded-lg bg-[#E2136E] text-white text-xs font-bold flex items-center gap-1 shrink-0"
+              >
+                {copiedNum ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>
+                  {copiedNum
+                    ? language === 'bn'
+                      ? 'কপি'
+                      : 'Copied'
+                    : language === 'bn'
+                    ? 'কপি'
+                    : 'Copy'}
+                </span>
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11.5px] font-semibold text-amber-900 flex items-center gap-2">
+              <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                {language === 'bn'
+                  ? 'সাবমিট করার পর স্ট্যাটাস "পেন্ডিং" দেখাবে। এডমিন অ্যাপ্রুভ করলে আপনার ওয়ালেটে ব্যালেন্স যুক্ত হবে।'
+                  : 'Status will show as Pending after submission. Balance is added once admin approves.'}
+              </span>
+            </div>
+
+            {!isFirebaseAuthenticated && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2.5 text-xs text-rose-800 flex items-center justify-between gap-2">
+                <span>
+                  {language === 'bn'
+                    ? 'ডিপোজিট অনুরোধ পাঠাতে লগইন প্রয়োজন।'
+                    : 'Sign in required to send request.'}
+                </span>
+                {onOpenAuth && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmStepOpen(false);
+                      onOpenAuth();
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold shrink-0"
+                  >
+                    {language === 'bn' ? 'লগইন করুন' : 'Sign In'}
+                  </button>
+                )}
               </div>
             )}
 
             <div className="space-y-1">
               <label className="text-xs font-bold text-slate-600">
-                {language === 'bn' ? 'সঠিক ট্রানজেকশন আইডি (TRX ID)' : 'Transaction ID (TRX ID)'}
+                {language === 'bn'
+                  ? 'সঠিক ট্রানজেকশন আইডি (TRX ID) *'
+                  : 'Transaction ID (TRX ID) *'}
               </label>
               <input
                 type="text"
+                required
                 value={trxId}
-                onChange={(e) => setTrxId(e.target.value)}
+                onChange={(e) => {
+                  setTrxId(e.target.value.toUpperCase());
+                  setSheetError(null);
+                }}
                 placeholder="e.g. C8K9M2P7X1"
-                className="w-full h-11 rounded-xl border border-slate-300 px-3.5 font-mono text-sm focus:outline-none focus:border-[#2E8E67]"
+                className="w-full h-11 rounded-xl border border-slate-300 px-3.5 font-mono text-sm uppercase focus:outline-none focus:border-[#E2136E]"
               />
             </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-slate-600">
+                {language === 'bn'
+                  ? 'যে নম্বর থেকে টাকা পাঠিয়েছেন (ঐচ্ছিক)'
+                  : 'Sender bKash Number (optional)'}
+              </label>
+              <input
+                type="tel"
+                value={senderPhone}
+                onChange={(e) => setSenderPhone(e.target.value)}
+                placeholder="01XXXXXXXXX"
+                className="w-full h-10 rounded-xl border border-slate-300 px-3.5 font-mono text-sm focus:outline-none focus:border-[#2E8E67]"
+              />
+            </div>
+
+            {sheetError && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{sheetError}</span>
+              </div>
+            )}
 
             <div className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs space-y-1 border border-slate-200">
               <div className="flex justify-between text-slate-600">
@@ -926,9 +1168,19 @@ export const MemberDepositView: React.FC<MemberDepositViewProps> = ({
 
             <button
               type="submit"
-              className="w-full h-12 rounded-xl bg-[#2E8E67] hover:bg-[#237150] text-white font-bold text-base shadow-md"
+              disabled={submittingDeposit}
+              className="w-full h-12 rounded-xl bg-[#2E8E67] hover:bg-[#237150] disabled:opacity-60 text-white font-bold text-base shadow-md flex items-center justify-center gap-2"
             >
-              {language === 'bn' ? 'জমা নিশ্চিত করুন' : 'Confirm Deposit'}
+              {submittingDeposit && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>
+                {submittingDeposit
+                  ? language === 'bn'
+                    ? 'জমা হচ্ছে...'
+                    : 'Submitting...'
+                  : language === 'bn'
+                  ? 'অনুরোধ সাবমিট করুন (পেন্ডিং)'
+                  : 'Submit Request (Pending)'}
+              </span>
             </button>
           </form>
         </div>

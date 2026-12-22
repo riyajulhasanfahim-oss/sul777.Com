@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator UID allowlist entry. Server/console managed only.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["admin", "super_admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "RoyalSpinUser": {
+      "title": "RoyalSpinUser",
+      "description": "Logged-in player virtual demo credit account and cumulative gameplay statistics. Strictly owner/admin read.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "demoBalance": { "type": "number", "description": "Virtual demo credits balance (>= 0)." },
+        "totalGamesPlayed": { "type": "number" },
+        "totalDemoBets": { "type": "number" },
+        "totalDemoWinnings": { "type": "number" },
+        "totalDemoLosses": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "lastActiveAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "demoBalance",
+        "totalGamesPlayed",
+        "totalDemoBets",
+        "totalDemoWinnings",
+        "totalDemoLosses",
+        "status",
+        "lastActiveAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoyalSpinBet": {
+      "title": "RoyalSpinBet",
+      "description": "Immutable per-round user betting history record stored after a completed round.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userDisplayName": { "type": "string", "maxLength": 120 },
+        "roundId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roundNumber": { "type": "number" },
+        "bets": { "type": "object", "description": "Map of selected tile spot IDs to staked demo credits." },
+        "totalStaked": { "type": "number" },
+        "landedSpot": {
+          "type": "string",
+          "enum": ["1", "2", "5", "10", "COIN_FLIP", "CASH_HUNT", "PACHINKO", "CRAZY_TIME"]
+        },
+        "topSlotSpot": {
+          "type": "string",
+          "enum": ["1", "2", "5", "10", "COIN_FLIP", "CASH_HUNT", "PACHINKO", "CRAZY_TIME"]
+        },
+        "topSlotMultiplier": { "type": "number" },
+        "topSlotMatched": { "type": "boolean" },
+        "baseMultiplier": { "type": "number" },
+        "appliedMultiplier": { "type": "number" },
+        "bonusPlayed": { "type": "string", "maxLength": 32 },
+        "bonusDetail": { "type": "string", "maxLength": 200 },
+        "totalReturn": { "type": "number" },
+        "netProfit": { "type": "number" },
+        "status": { "type": "string", "enum": ["WIN", "LOSS", "NO_BET"] },
+        "resultSignature": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "userDisplayName",
+        "roundId",
+        "roundNumber",
+        "bets",
+        "totalStaked",
+        "landedSpot",
+        "topSlotSpot",
+        "topSlotMultiplier",
+        "topSlotMatched",
+        "baseMultiplier",
+        "appliedMultiplier",
+        "totalReturn",
+        "netProfit",
+        "status",
+        "resultSignature",
+        "createdAt"
+      ]
+    },
+    "RoyalSpinRound": {
+      "title": "RoyalSpinRound",
+      "description": "Completed wheel result feed entry for admin & player transparency.",
+      "type": "object",
+      "properties": {
+        "roundId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roundNumber": { "type": "number" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "landedSpot": {
+          "type": "string",
+          "enum": ["1", "2", "5", "10", "COIN_FLIP", "CASH_HUNT", "PACHINKO", "CRAZY_TIME"]
+        },
+        "topSlotSpot": {
+          "type": "string",
+          "enum": ["1", "2", "5", "10", "COIN_FLIP", "CASH_HUNT", "PACHINKO", "CRAZY_TIME"]
+        },
+        "topSlotMultiplier": { "type": "number" },
+        "topSlotMatched": { "type": "boolean" },
+        "appliedMultiplier": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roundId",
+        "roundNumber",
+        "userId",
+        "landedSpot",
+        "topSlotSpot",
+        "topSlotMultiplier",
+        "topSlotMatched",
+        "appliedMultiplier",
+        "createdAt"
+      ]
+    },
+    "RoyalSpinGlobalConfig": {
+      "title": "RoyalSpinGlobalConfig",
+      "description": "Admin-managed betting limits, base multipliers, and bonus game enable/disable flags.",
+      "type": "object",
+      "properties": {
+        "minBet": { "type": "number" },
+        "maxBet": { "type": "number" },
+        "bettingDurationSec": { "type": "number" },
+        "spotMultipliers": { "type": "object" },
+        "bonusEnabled": { "type": "object" },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "minBet",
+        "maxBet",
+        "bettingDurationSec",
+        "spotMultipliers",
+        "bonusEnabled",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "RoyalSpinActivityLog": {
+      "title": "RoyalSpinActivityLog",
+      "description": "System and admin audit trail entries.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorLabel": { "type": "string", "maxLength": 120 },
+        "action": {
+          "type": "string",
+          "enum": [
+            "ADMIN_CREDIT_ADJUST",
+            "ADMIN_CONFIG_UPDATE",
+            "ADMIN_BONUS_TOGGLE",
+            "ADMIN_USER_STATUS",
+            "DEMO_RESET",
+            "ROUND_SETTLED"
+          ]
+        },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actorLabel", "action", "details", "createdAt"]
+    },
+    "DepositRequest": {
+      "title": "DepositRequest",
+      "description": "Manual bKash Send Money deposit request awaiting admin verification. Uses deterministic ID DEP-<TRXID> to block duplicate submissions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 10, "maxLength": 28, "pattern": "^DEP-[A-Z0-9]{6,24}$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 200 },
+        "userDisplayName": { "type": "string", "maxLength": 120 },
+        "channel": { "type": "string", "enum": ["bKash"] },
+        "methodLabel": { "type": "string", "enum": ["Send Money bKash"] },
+        "receiverNumber": { "type": "string", "enum": ["01884267928"] },
+        "trxId": { "type": "string", "minLength": 6, "maxLength": 24, "pattern": "^[A-Z0-9]{6,24}$" },
+        "amount": { "type": "number", "minimum": 100, "maximum": 50000 },
+        "bonus": { "type": "number", "minimum": 0, "maximum": 10000 },
+        "senderPhone": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "decidedBy": { "type": "string", "maxLength": 200 },
+        "decidedAt": { "type": "string", "format": "date-time" },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "userEmail",
+        "userDisplayName",
+        "channel",
+        "methodLabel",
+        "receiverNumber",
+        "trxId",
+        "amount",
+        "bonus",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserWallet": {
+      "title": "UserWallet",
+      "description": "Server/admin-credited main wallet balance synced after deposit approval. Users can only read their own wallet.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "balance": { "type": "number", "minimum": 0, "maximum": 1000000000 },
+        "totalApprovedDeposits": { "type": "number", "minimum": 0 },
+        "lastDepositRequestId": { "type": "string", "maxLength": 28 },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "balance", "totalApprovedDeposits", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin UID allowlist checked by security rules."
+    },
+    "/royalSpinUsers/{uid}": {
+      "schema": { "$ref": "#/entities/RoyalSpinUser" },
+      "description": "Player demo credit balances and cumulative gameplay stats (owner/admin only)."
+    },
+    "/royalSpinBets/{betId}": {
+      "schema": { "$ref": "#/entities/RoyalSpinBet" },
+      "description": "Immutable completed round and betting records (owner/admin read)."
+    },
+    "/royalSpinRounds/{roundId}": {
+      "schema": { "$ref": "#/entities/RoyalSpinRound" },
+      "description": "Completed wheel result feed."
+    },
+    "/royalSpinConfig/{configId}": {
+      "schema": { "$ref": "#/entities/RoyalSpinGlobalConfig" },
+      "description": "Global Royal Spin settings (document ID 'global')."
+    },
+    "/royalSpinActivityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/RoyalSpinActivityLog" },
+      "description": "Immutable admin and system activity audit log."
+    },
+    "/depositRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/DepositRequest" },
+      "description": "Manual bKash Send Money deposit requests awaiting verified admin approval."
+    },
+    "/userWallets/{uid}": {
+      "schema": { "$ref": "#/entities/UserWallet" },
+      "description": "Admin-credited user wallet balances synced in real time to owners."
+    }
+  }
+}

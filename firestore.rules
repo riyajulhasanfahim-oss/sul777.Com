@@ -1,0 +1,540 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Global Hardened Helpers
+    // ------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'frofficialbd1@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSpot(spot) {
+      return spot is string && spot.size() <= 16 &&
+        spot in ['1', '2', '5', '10', 'COIN_FLIP', 'CASH_HUNT', 'PACHINKO', 'CRAZY_TIME'];
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll([
+        'uid',
+        'email',
+        'displayName',
+        'demoBalance',
+        'totalGamesPlayed',
+        'totalDemoBets',
+        'totalDemoWinnings',
+        'totalDemoLosses',
+        'status',
+        'lastActiveAt',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid',
+        'email',
+        'displayName',
+        'photoURL',
+        'demoBalance',
+        'totalGamesPlayed',
+        'totalDemoBets',
+        'totalDemoWinnings',
+        'totalDemoLosses',
+        'lastBetId',
+        'status',
+        'lastActiveAt',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+      data.displayName is string && data.displayName.size() <= 120 &&
+      (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+      (!('lastBetId' in data) || isValidId(data.lastBetId)) &&
+      data.demoBalance is number && data.demoBalance >= 0 && data.demoBalance <= 1000000000 &&
+      data.totalGamesPlayed is number && data.totalGamesPlayed >= 0 &&
+      data.totalDemoBets is number && data.totalDemoBets >= 0 &&
+      data.totalDemoWinnings is number && data.totalDemoWinnings >= 0 &&
+      data.totalDemoLosses is number && data.totalDemoLosses >= 0 &&
+      data.status is string && data.status in ['active', 'suspended'] &&
+      data.lastActiveAt is timestamp &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidBet(data) {
+      return data.keys().hasAll([
+        'id',
+        'userId',
+        'userDisplayName',
+        'roundId',
+        'roundNumber',
+        'bets',
+        'totalStaked',
+        'landedSpot',
+        'topSlotSpot',
+        'topSlotMultiplier',
+        'topSlotMatched',
+        'baseMultiplier',
+        'appliedMultiplier',
+        'totalReturn',
+        'netProfit',
+        'status',
+        'resultSignature',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id',
+        'userId',
+        'userDisplayName',
+        'roundId',
+        'roundNumber',
+        'bets',
+        'totalStaked',
+        'landedSpot',
+        'topSlotSpot',
+        'topSlotMultiplier',
+        'topSlotMatched',
+        'baseMultiplier',
+        'appliedMultiplier',
+        'bonusPlayed',
+        'bonusDetail',
+        'totalReturn',
+        'netProfit',
+        'status',
+        'resultSignature',
+        'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.userId) &&
+      data.userDisplayName is string && data.userDisplayName.size() <= 120 &&
+      isValidId(data.roundId) &&
+      data.roundNumber is number && data.roundNumber >= 1 &&
+      data.bets is map && data.bets.size() <= 8 &&
+      data.totalStaked is number && data.totalStaked >= 0 && data.totalStaked <= 10000000 &&
+      isValidSpot(data.landedSpot) &&
+      isValidSpot(data.topSlotSpot) &&
+      data.topSlotMultiplier is number && data.topSlotMultiplier >= 1 && data.topSlotMultiplier <= 500 &&
+      data.topSlotMatched is bool &&
+      data.baseMultiplier is number && data.baseMultiplier >= 0 && data.baseMultiplier <= 50000 &&
+      data.appliedMultiplier is number && data.appliedMultiplier >= 0 && data.appliedMultiplier <= 1000000 &&
+      (!('bonusPlayed' in data) || data.bonusPlayed == null || (data.bonusPlayed is string && data.bonusPlayed.size() <= 32)) &&
+      (!('bonusDetail' in data) || data.bonusDetail == null || (data.bonusDetail is string && data.bonusDetail.size() <= 200)) &&
+      data.totalReturn is number && data.totalReturn >= 0 && data.totalReturn <= 500000000 &&
+      data.netProfit is number && data.netProfit >= -10000000 && data.netProfit <= 500000000 &&
+      data.netProfit == data.totalReturn - data.totalStaked &&
+      data.status is string && data.status in ['WIN', 'LOSS', 'NO_BET'] &&
+      data.resultSignature is string && data.resultSignature.size() >= 16 && data.resultSignature.size() <= 128 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidRound(data) {
+      return data.keys().hasAll([
+        'roundId',
+        'roundNumber',
+        'userId',
+        'landedSpot',
+        'topSlotSpot',
+        'topSlotMultiplier',
+        'topSlotMatched',
+        'appliedMultiplier',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'roundId',
+        'roundNumber',
+        'userId',
+        'landedSpot',
+        'topSlotSpot',
+        'topSlotMultiplier',
+        'topSlotMatched',
+        'appliedMultiplier',
+        'createdAt'
+      ]) &&
+      isValidId(data.roundId) &&
+      data.roundNumber is number && data.roundNumber >= 1 &&
+      isValidId(data.userId) &&
+      isValidSpot(data.landedSpot) &&
+      isValidSpot(data.topSlotSpot) &&
+      data.topSlotMultiplier is number && data.topSlotMultiplier >= 1 && data.topSlotMultiplier <= 500 &&
+      data.topSlotMatched is bool &&
+      data.appliedMultiplier is number && data.appliedMultiplier >= 0 && data.appliedMultiplier <= 1000000 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidConfig(data) {
+      return data.keys().hasAll([
+        'minBet',
+        'maxBet',
+        'bettingDurationSec',
+        'spotMultipliers',
+        'bonusEnabled',
+        'updatedBy',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'minBet',
+        'maxBet',
+        'bettingDurationSec',
+        'spotMultipliers',
+        'bonusEnabled',
+        'updatedBy',
+        'updatedAt'
+      ]) &&
+      data.minBet is number && data.minBet >= 1 && data.minBet <= 100000 &&
+      data.maxBet is number && data.maxBet >= data.minBet && data.maxBet <= 10000000 &&
+      data.bettingDurationSec is number && data.bettingDurationSec >= 10 && data.bettingDurationSec <= 120 &&
+      data.spotMultipliers is map && data.spotMultipliers.size() == 8 &&
+      data.bonusEnabled is map && data.bonusEnabled.size() == 4 &&
+      data.updatedBy is string && data.updatedBy.size() <= 200 &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll([
+        'id',
+        'actorUid',
+        'actorLabel',
+        'action',
+        'details',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id',
+        'actorUid',
+        'actorLabel',
+        'action',
+        'targetUid',
+        'details',
+        'createdAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidId(data.actorUid) &&
+      data.actorLabel is string && data.actorLabel.size() <= 120 &&
+      data.action is string && data.action in [
+        'ADMIN_CREDIT_ADJUST',
+        'ADMIN_CONFIG_UPDATE',
+        'ADMIN_BONUS_TOGGLE',
+        'ADMIN_USER_STATUS',
+        'DEMO_RESET',
+        'ROUND_SETTLED'
+      ] &&
+      (!('targetUid' in data) || (data.targetUid is string && data.targetUid.size() <= 128)) &&
+      data.details is string && data.details.size() <= 400 &&
+      data.createdAt is timestamp;
+    }
+
+    // Health check document for startup connectivity verification
+    match /test/connection {
+      allow get: if true;
+      allow write: if false;
+    }
+
+    // Admin UID registry (console/server managed only)
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Player Demo Credit Profiles (PII strictly isolated to owner/admin)
+    match /royalSpinUsers/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(uid) &&
+        isSignedIn() &&
+        isOwner(uid) &&
+        isValidUser(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().demoBalance == 10000 &&
+        incoming().totalGamesPlayed == 0 &&
+        incoming().totalDemoBets == 0 &&
+        incoming().totalDemoWinnings == 0 &&
+        incoming().totalDemoLosses == 0 &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().lastActiveAt == request.time;
+
+      allow update: if isValidId(uid) &&
+        isSignedIn() &&
+        isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(uid) &&
+            existing().status == 'active' &&
+            incoming().status == existing().status &&
+            incoming().lastActiveAt == request.time &&
+            (
+              // Action 1: Profile presence ping
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'lastActiveAt', 'updatedAt']) ||
+              // Action 2: Reset virtual demo balance back to starting 10,000
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['demoBalance', 'lastActiveAt', 'updatedAt']) &&
+                incoming().demoBalance == 10000
+              ) ||
+              // Action 3: Atomic round settlement linked to created royalSpinBets/{lastBetId}
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'demoBalance',
+                  'totalGamesPlayed',
+                  'totalDemoBets',
+                  'totalDemoWinnings',
+                  'totalDemoLosses',
+                  'lastBetId',
+                  'lastActiveAt',
+                  'updatedAt'
+                ]) &&
+                ('lastBetId' in incoming()) &&
+                existsAfter(/databases/$(database)/documents/royalSpinBets/$(incoming().lastBetId)) &&
+                getAfter(/databases/$(database)/documents/royalSpinBets/$(incoming().lastBetId)).data.userId == request.auth.uid &&
+                incoming().totalGamesPlayed == existing().totalGamesPlayed + 1 &&
+                incoming().totalDemoBets == existing().totalDemoBets + getAfter(/databases/$(database)/documents/royalSpinBets/$(incoming().lastBetId)).data.totalStaked &&
+                incoming().totalDemoWinnings == existing().totalDemoWinnings + getAfter(/databases/$(database)/documents/royalSpinBets/$(incoming().lastBetId)).data.totalReturn &&
+                incoming().demoBalance == existing().demoBalance + getAfter(/databases/$(database)/documents/royalSpinBets/$(incoming().lastBetId)).data.netProfit &&
+                incoming().totalDemoLosses >= existing().totalDemoLosses &&
+                incoming().totalDemoLosses <= existing().totalDemoLosses + getAfter(/databases/$(database)/documents/royalSpinBets/$(incoming().lastBetId)).data.totalStaked
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Immutable User Game & Betting History Records
+    match /royalSpinBets/{betId} {
+      allow get: if isValidId(betId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isValidId(betId) &&
+        isSignedIn() &&
+        isValidBet(incoming()) &&
+        incoming().id == betId &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/royalSpinUsers/$(request.auth.uid));
+
+      allow update, delete: if false;
+    }
+
+    // Completed Wheel Result Feed (scoped to owner or admin to avoid cross-user UID scraping)
+    match /royalSpinRounds/{roundId} {
+      allow get: if isValidId(roundId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isValidId(roundId) &&
+        isSignedIn() &&
+        isValidRound(incoming()) &&
+        incoming().roundId == roundId &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // Global Game Config (Limits, Multipliers, Bonus Toggles)
+    match /royalSpinConfig/{configId} {
+      allow get: if isValidId(configId) && (isSignedIn() || isAdmin());
+      allow list: if isAdmin();
+
+      allow create, update: if isValidId(configId) &&
+        configId == 'global' &&
+        isAdmin() &&
+        isValidConfig(incoming()) &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // Immutable Admin & System Activity Audit Logs
+    match /royalSpinActivityLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(logId) &&
+        isSignedIn() &&
+        isValidActivityLog(incoming()) &&
+        incoming().id == logId &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().action in ['ROUND_SETTLED', 'DEMO_RESET'] &&
+            (!('targetUid' in incoming()) || incoming().targetUid == request.auth.uid)
+          )
+        );
+
+      allow update, delete: if false;
+    }
+
+    function isValidDepositRequest(data) {
+      return data.keys().hasAll([
+        'id',
+        'userId',
+        'userEmail',
+        'userDisplayName',
+        'channel',
+        'methodLabel',
+        'receiverNumber',
+        'trxId',
+        'amount',
+        'bonus',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id',
+        'userId',
+        'userEmail',
+        'userDisplayName',
+        'channel',
+        'methodLabel',
+        'receiverNumber',
+        'trxId',
+        'amount',
+        'bonus',
+        'senderPhone',
+        'status',
+        'decidedBy',
+        'decidedAt',
+        'adminNote',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.id is string && data.id.matches('^DEP-[A-Z0-9]{6,24}$') &&
+      isValidId(data.userId) &&
+      data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 200 &&
+      data.userDisplayName is string && data.userDisplayName.size() <= 120 &&
+      data.channel == 'bKash' &&
+      data.methodLabel == 'Send Money bKash' &&
+      data.receiverNumber == '01884267928' &&
+      data.trxId is string && data.trxId.matches('^[A-Z0-9]{6,24}$') &&
+      data.id == 'DEP-' + data.trxId &&
+      data.amount is number && data.amount >= 100 && data.amount <= 50000 &&
+      data.bonus is number && data.bonus >= 0 && data.bonus <= 10000 &&
+      data.bonus <= (data.amount * 0.55 + 1) &&
+      (!('senderPhone' in data) || (data.senderPhone is string && data.senderPhone.size() <= 20)) &&
+      data.status is string && data.status in ['pending', 'approved', 'rejected'] &&
+      (!('decidedBy' in data) || (data.decidedBy is string && data.decidedBy.size() <= 200)) &&
+      (!('decidedAt' in data) || data.decidedAt is timestamp) &&
+      (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidUserWallet(data) {
+      return data.keys().hasAll([
+        'uid',
+        'balance',
+        'totalApprovedDeposits',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid',
+        'balance',
+        'totalApprovedDeposits',
+        'lastDepositRequestId',
+        'updatedBy',
+        'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.balance is number && data.balance >= 0 && data.balance <= 1000000000 &&
+      data.totalApprovedDeposits is number && data.totalApprovedDeposits >= 0 && data.totalApprovedDeposits <= 1000000000 &&
+      (!('lastDepositRequestId' in data) || (data.lastDepositRequestId is string && data.lastDepositRequestId.matches('^DEP-[A-Z0-9]{6,24}$'))) &&
+      (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 200)) &&
+      data.updatedAt is timestamp;
+    }
+
+    // Manual bKash Send Money Deposit Requests (duplicate TrxID blocked by DEP-<TRXID> doc ID)
+    match /depositRequests/{requestId} {
+      allow get: if isValidId(requestId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isValidId(requestId) &&
+        isSignedIn() &&
+        isValidDepositRequest(incoming()) &&
+        incoming().id == requestId &&
+        incoming().userId == request.auth.uid &&
+        incoming().userEmail == request.auth.token.email &&
+        incoming().status == 'pending' &&
+        !('decidedBy' in incoming()) &&
+        !('decidedAt' in incoming()) &&
+        !('adminNote' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(requestId) &&
+        isAdmin() &&
+        isValidDepositRequest(incoming()) &&
+        existing().status == 'pending' &&
+        incoming().status in ['approved', 'rejected'] &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'decidedBy', 'decidedAt', 'adminNote', 'updatedAt']) &&
+        incoming().decidedBy == request.auth.token.email &&
+        incoming().decidedAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // Admin-credited User Wallet Balances (owners can only read their own wallet)
+    match /userWallets/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(uid) &&
+        isAdmin() &&
+        isValidUserWallet(incoming()) &&
+        incoming().uid == uid &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(uid) &&
+        isAdmin() &&
+        isValidUserWallet(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+  }
+}

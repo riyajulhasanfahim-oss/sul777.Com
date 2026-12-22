@@ -1,0 +1,48 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || (auth.token.email == 'frofficialbd1@gmail.com' && auth.token.email_verified == true))",
+        ".write": false
+      }
+    },
+    "royalSpinUsers": {
+      ".read": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'frofficialbd1@gmail.com')",
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || (auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'frofficialbd1@gmail.com')))",
+        ".write": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'frofficialbd1@gmail.com')"
+      }
+    },
+    "royalSpinBets": {
+      ".indexOn": ["userId", "roundId", "createdAt"],
+      ".read": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'frofficialbd1@gmail.com' || (query.orderByChild == 'userId' && query.equalTo == auth.uid))",
+      "$betId": {
+        ".read": "auth != null && (data.child('userId').val() == auth.uid || (auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'frofficialbd1@gmail.com')))",
+        ".write": false
+      }
+    },
+    "royalSpinRounds": {
+      ".indexOn": ["createdAt"],
+      ".read": "auth != null",
+      "$roundId": {
+        ".write": false
+      }
+    },
+    "royalSpinConfig": {
+      "global": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'frofficialbd1@gmail.com')",
+        ".validate": "newData.hasChildren(['minBet', 'maxBet', 'bettingDurationSec', 'spotMultipliers', 'bonusEnabled']) && newData.child('minBet').isNumber() && newData.child('minBet').val() >= 1 && newData.child('maxBet').isNumber() && newData.child('maxBet').val() >= newData.child('minBet').val() && newData.child('maxBet').val() <= 10000000"
+      }
+    },
+    "royalSpinActivityLogs": {
+      ".indexOn": ["createdAt"],
+      ".read": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'frofficialbd1@gmail.com')",
+      "$logId": {
+        ".write": "auth != null && auth.token.email_verified == true && (root.child('admins').child(auth.uid).exists() || auth.token.email == 'frofficialbd1@gmail.com') && !data.exists()"
+      }
+    }
+  }
+}

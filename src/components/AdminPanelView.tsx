@@ -21,6 +21,7 @@ import {
   Search,
   ShieldCheck,
   Sliders,
+  Sparkles,
   Trash2,
   Users,
   Wallet,
@@ -41,9 +42,12 @@ import {
 } from '../types/jaya9';
 import { Jaya9Logo } from './JayaIcons';
 import { BkashLogoSvg, NagadLogoSvg } from './MemberPaymentBadges';
+import { RoyalSpinAdminSection } from './RoyalSpinAdminSection';
+import { AdminBkashDepositsCard } from './AdminBkashDepositsCard';
 
 type AdminSection =
   | 'overview'
+  | 'royal_spin'
   | 'transactions'
   | 'shares'
   | 'agents'
@@ -181,9 +185,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     [config.customGames]
   );
 
+  const [fbPendingDepositCount, setFbPendingDepositCount] = useState(0);
+
   const pendingTxCount = useMemo(
-    () => transactions.filter((t) => t.status === 'pending').length,
-    [transactions]
+    () => transactions.filter((t) => t.status === 'pending').length + fbPendingDepositCount,
+    [transactions, fbPendingDepositCount]
   );
 
   const pendingShareCount = useMemo(
@@ -276,6 +282,12 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       labelBn: 'ওভারভিউ',
       labelEn: 'Overview',
       icon: <LayoutDashboard className="w-4 h-4 shrink-0" />,
+    },
+    {
+      id: 'royal_spin',
+      labelBn: 'রয়্যাল স্পিন (Firebase)',
+      labelEn: 'Royal Spin (Firebase)',
+      icon: <Sparkles className="w-4 h-4 shrink-0" />,
     },
     {
       id: 'transactions',
@@ -1012,6 +1024,12 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           {/* SECTION 2: TRANSACTIONS */}
           {section === 'transactions' && (
             <div className="space-y-4">
+              <AdminBkashDepositsCard
+                language={language}
+                onNotify={notify}
+                onPendingCountChange={setFbPendingDepositCount}
+              />
+
               <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
                   {(
@@ -1877,31 +1895,39 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   />
                 </div>
 
-                <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-2">
-                  <label className="block text-xs font-bold text-slate-700">
-                    Rocket Agent Number
-                  </label>
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-2 opacity-75">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-bold text-slate-600">
+                      Rocket Number
+                    </label>
+                    <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-bold">
+                      {language === 'bn' ? 'আপাতত বন্ধ' : 'Closed'}
+                    </span>
+                  </div>
                   <input
                     type="text"
+                    disabled
                     value={paymentDraft.Rocket}
-                    onChange={(e) =>
-                      setPaymentDraft((prev) => ({ ...prev, Rocket: e.target.value }))
-                    }
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono font-bold text-sm tabular-nums focus:outline-none focus:border-[#18237D]"
+                    placeholder={language === 'bn' ? 'আপাতত বন্ধ রাখা হয়েছে' : 'Temporarily disabled'}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 font-mono text-sm text-slate-400"
                   />
                 </div>
 
-                <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-2">
-                  <label className="block text-xs font-bold text-slate-700">
-                    Upay Agent Number
-                  </label>
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-2 opacity-75">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-bold text-slate-600">
+                      Upay Number
+                    </label>
+                    <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-bold">
+                      {language === 'bn' ? 'আপাতত বন্ধ' : 'Closed'}
+                    </span>
+                  </div>
                   <input
                     type="text"
+                    disabled
                     value={paymentDraft.Upay}
-                    onChange={(e) =>
-                      setPaymentDraft((prev) => ({ ...prev, Upay: e.target.value }))
-                    }
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono font-bold text-sm tabular-nums focus:outline-none focus:border-[#18237D]"
+                    placeholder={language === 'bn' ? 'আপাতত বন্ধ রাখা হয়েছে' : 'Temporarily disabled'}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 font-mono text-sm text-slate-400"
                   />
                 </div>
               </div>
@@ -1913,22 +1939,18 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                       ? 'আমানত / উত্তোলন লিমিট ও বোনাস হার'
                       : 'Limits, Bonuses & Approval Mode'}
                   </h3>
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-emerald-700">
                     <input
                       type="checkbox"
-                      checked={config.autoApproveDeposits}
-                      onChange={(e) =>
-                        onUpdateConfig((prev) => ({
-                          ...prev,
-                          autoApproveDeposits: e.target.checked,
-                        }))
-                      }
+                      checked={false}
+                      disabled
+                      readOnly
                       className="rounded border-slate-300 accent-[#ED6E0A]"
                     />
                     <span>
                       {language === 'bn'
-                        ? 'ডিপোজিট অটো-অনুমোদন চালু রাখুন'
-                        : 'Auto-Approve New Deposits'}
+                        ? 'ম্যানুয়াল অ্যাডমিন অনুমোদন সক্রিয় (অটো-অ্যাপ্রুভ বন্ধ)'
+                        : 'Manual Admin Approval Enforced (Auto-Approve Off)'}
                     </span>
                   </label>
                 </div>
@@ -2367,6 +2389,8 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               </div>
             </div>
           )}
+
+          {section === 'royal_spin' && <RoyalSpinAdminSection />}
         </main>
       </div>
 

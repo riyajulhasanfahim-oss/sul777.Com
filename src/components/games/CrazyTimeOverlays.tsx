@@ -7,37 +7,52 @@ import { HistoryBadgeIcon } from './CrazyTimeArtwork';
  */
 export const CrazyTimeLowBalanceModal: React.FC<{
   timestamp: string;
+  onResetDemo?: () => void;
   onClose: () => void;
-}> = ({ timestamp, onClose }) => {
+}> = ({ timestamp, onResetDemo, onClose }) => {
   return (
     <div
       data-testid="crazy-time-low-balance"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ct-low-balance-title"
-      className="absolute inset-0 z-50 bg-black/58 flex items-center justify-center px-3.5"
+      className="fixed inset-0 z-50 bg-black/62 flex items-center justify-center px-3.5"
     >
-      <div className="w-full rounded-[6px] bg-[#1C1D20]/96 border border-white/10 shadow-[0_18px_46px_rgba(0,0,0,0.85)] px-6 pt-8 pb-4 text-center flex flex-col items-center">
+      <div className="w-full max-w-[380px] rounded-xl bg-[#191B20]/96 border border-amber-300/25 shadow-[0_18px_46px_rgba(0,0,0,0.85)] px-6 pt-7 pb-5 text-center flex flex-col items-center">
         <h2
           id="ct-low-balance-title"
-          className="font-display font-extrabold text-[19px] tracking-[0.06em] uppercase text-[#38C4D8]"
+          className="font-display font-extrabold text-[19px] tracking-[0.06em] uppercase text-[#FDE68A]"
         >
-          LOW BALANCE
+          DEMO CREDITS LOW
         </h2>
-        <p className="mt-4 text-[16px] leading-[1.45] text-[#ECEEF2] max-w-[300px]">
-          Your balance is too low to play. Please deposit funds into your account.
+        <p className="mt-3 text-[15px] leading-[1.45] text-[#ECEEF2] max-w-[300px]">
+          You are out of virtual demo credits. Reset your demo balance to keep playing for free.
         </p>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-6 min-w-[146px] h-[46px] px-8 rounded-full bg-[#ECEEF2] hover:bg-white active:scale-95 text-[#17181B] font-display font-extrabold text-[15px] tracking-[0.04em] uppercase shadow-[0_4px_14px_rgba(0,0,0,0.45)] transition"
-        >
-          CLOSE
-        </button>
+        <div className="mt-6 flex items-center justify-center gap-3">
+          {onResetDemo && (
+            <button
+              type="button"
+              onClick={() => {
+                onResetDemo();
+                onClose();
+              }}
+              className="min-w-[140px] h-[44px] px-5 rounded-full bg-amber-400 hover:bg-amber-300 active:scale-95 text-[#231403] font-display font-extrabold text-[14px] tracking-[0.03em] shadow-[0_4px_14px_rgba(245,158,11,0.4)] transition"
+            >
+              Reset 10,000
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-w-[110px] h-[44px] px-6 rounded-full bg-[#ECEEF2] hover:bg-white active:scale-95 text-[#17181B] font-display font-extrabold text-[14px] tracking-[0.04em] uppercase shadow-[0_4px_14px_rgba(0,0,0,0.45)] transition"
+          >
+            CLOSE
+          </button>
+        </div>
 
-        <span className="mt-7 text-[11px] font-display text-white/45 tabular-nums">
-          {timestamp}
+        <span className="mt-6 text-[11px] font-display text-white/45 tabular-nums">
+          Virtual Credits Only · {timestamp}
         </span>
       </div>
     </div>
@@ -58,7 +73,7 @@ export const CrazyTimeTopSlot: React.FC<{
   return (
     <div
       data-testid="crazy-time-top-slot"
-      className={`relative mx-auto w-[206px] sm:w-[224px] h-[82px] rounded-[6px] p-[5px] transition-all duration-300 ${
+      className={`relative mx-auto w-[194px] sm:w-[216px] h-[68px] rounded-[6px] p-[4px] transition-all duration-300 ${
         matched
           ? 'shadow-[0_0_28px_rgba(253,224,71,0.95)] scale-[1.03]'
           : 'shadow-[0_8px_24px_rgba(0,0,0,0.72)]'
@@ -76,8 +91,8 @@ export const CrazyTimeTopSlot: React.FC<{
           className="pointer-events-none absolute inset-y-0 left-0 right-0 flex items-center justify-between z-20"
           aria-hidden="true"
         >
-          <span className="w-0 h-0 border-t-[7px] border-b-[7px] border-l-[10px] border-t-transparent border-b-transparent border-l-[#D9A72A]" />
-          <span className="w-0 h-0 border-t-[7px] border-b-[7px] border-r-[10px] border-t-transparent border-b-transparent border-r-[#D9A72A]" />
+          <span className="w-0 h-0 border-t-[6px] border-b-[6px] border-l-[9px] border-t-transparent border-b-transparent border-l-[#D9A72A]" />
+          <span className="w-0 h-0 border-t-[6px] border-b-[6px] border-r-[9px] border-t-transparent border-b-transparent border-r-[#D9A72A]" />
         </div>
         {/* Center lock hairline */}
         <div
@@ -90,17 +105,17 @@ export const CrazyTimeTopSlot: React.FC<{
         {/* LEFT REEL: Spot badge */}
         <div className="relative overflow-hidden bg-gradient-to-b from-[#B9C4CE] via-[#F2F5F8] to-[#98A4B2] flex items-center justify-center">
           {spinning ? (
-            <div className="flex flex-col items-center gap-3 animate-ct-reel-blur">
-              <span className="font-display font-extrabold text-xl text-[#8C6A22]">2</span>
-              <span className="font-display font-extrabold text-xl text-[#2F6A7B]">1</span>
-              <span className="font-display font-extrabold text-sm text-[#9D174D]">Pachinko</span>
-              <span className="font-display font-extrabold text-xl text-[#8E435A]">5</span>
-              <span className="font-display font-extrabold text-sm text-[#B91C1C]">CRAZY</span>
+            <div className="flex flex-col items-center gap-2.5 animate-ct-reel-blur">
+              <span className="font-display font-extrabold text-lg text-[#8C6A22]">2</span>
+              <span className="font-display font-extrabold text-lg text-[#2F6A7B]">1</span>
+              <span className="font-display font-extrabold text-xs text-[#9D174D]">Pachinko</span>
+              <span className="font-display font-extrabold text-lg text-[#8E435A]">5</span>
+              <span className="font-display font-extrabold text-xs text-[#B91C1C]">CRAZY</span>
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center gap-0.5 px-1">
+            <div className="flex flex-col items-center justify-center gap-0.5 px-1 scale-[0.92]">
               <HistoryBadgeIcon spot={topSlot.spot} active={matched} />
-              <span className="font-display font-extrabold text-[9px] text-[#27272A] leading-none uppercase truncate max-w-[96px]">
+              <span className="font-display font-extrabold text-[8.5px] text-[#27272A] leading-none uppercase truncate max-w-[90px]">
                 {spotLabel}
               </span>
             </div>
@@ -110,17 +125,17 @@ export const CrazyTimeTopSlot: React.FC<{
         {/* RIGHT REEL: Multiplier */}
         <div className="relative overflow-hidden bg-gradient-to-b from-[#B9C4CE] via-[#F6F8FA] to-[#98A4B2] flex items-center justify-center">
           {spinning ? (
-            <div className="flex flex-col items-center gap-3 animate-ct-reel-blur" style={{ animationDelay: '0.07s' }}>
-              <span className="font-display font-black text-3xl text-[#C89416]">20×</span>
-              <span className="font-display font-black text-3xl text-[#B97D10]">5×</span>
-              <span className="font-display font-black text-3xl text-[#D9A72A]">50×</span>
-              <span className="font-display font-black text-3xl text-[#8C5B0A]">10×</span>
-              <span className="font-display font-black text-3xl text-[#C89416]">3×</span>
+            <div className="flex flex-col items-center gap-2.5 animate-ct-reel-blur" style={{ animationDelay: '0.07s' }}>
+              <span className="font-display font-black text-2xl text-[#C89416]">20×</span>
+              <span className="font-display font-black text-2xl text-[#B97D10]">5×</span>
+              <span className="font-display font-black text-2xl text-[#D9A72A]">50×</span>
+              <span className="font-display font-black text-2xl text-[#8C5B0A]">10×</span>
+              <span className="font-display font-black text-2xl text-[#C89416]">3×</span>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center">
               <span
-                className="font-display font-black text-[38px] leading-none tracking-tight"
+                className="font-display font-black text-[32px] leading-none tracking-tight"
                 style={{
                   color: matched ? '#D97706' : '#B58316',
                   textShadow: '0 2px 0 rgba(255,255,255,0.85), 0 4px 10px rgba(120,53,15,0.35)',

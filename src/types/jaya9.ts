@@ -57,7 +57,10 @@ export interface BannerSlide {
   highlightNum: string;
   highlightLabelBn: string;
   highlightLabelEn: string;
-  targetAction: 'deposit' | 'cricket' | 'crash';
+  targetAction: 'deposit' | 'cricket' | 'crash' | 'casino' | 'slot' | 'referral' | 'promotions';
+  scrimClass?: string;
+  accentBarClass?: string;
+  bgFallbackClass?: string;
 }
 
 export interface PromoOffer {

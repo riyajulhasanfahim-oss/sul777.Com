@@ -9,7 +9,9 @@ import {
   Eye,
   EyeOff,
   History,
+  Loader2,
   Lock,
+  Mail,
   User,
   Wallet,
   X,
@@ -17,6 +19,19 @@ import {
 import { Language, UserSession, WalletTransaction } from '../types/jaya9';
 import { Jaya9Logo } from './JayaIcons';
 import { BkashLogoSvg, NagadLogoSvg } from './MemberPaymentBadges';
+import {
+  mapFirebaseAuthError,
+  registerRoyalSpinEmail,
+  sendRoyalSpinPasswordReset,
+  signInRoyalSpinEmail,
+  signInRoyalSpinGoogle,
+} from './games/royalSpinFirebase';
+import {
+  BKASH_SEND_MONEY_NUMBER,
+  isWithdrawChannelEnabled,
+  validateBkashDepositInput,
+} from '../services/depositValidation';
+import type { DepositSubmitResult } from './MemberDepositView';
 
 export type AuthModalTab = 'login' | 'register' | 'deposit' | 'withdraw' | 'history';
 
@@ -40,7 +55,7 @@ interface AuthWalletModalProps {
     bonus: number,
     channel: WalletTransaction['channel'],
     trxId: string
-  ) => void;
+  ) => Promise<DepositSubmitResult | void> | DepositSubmitResult | void;
   onWithdrawSuccess: (
     amount: number,
     channel: WalletTransaction['channel'],
@@ -146,10 +161,10 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
   transactions,
   noticeMessage,
   paymentNumbers = {
-    bKash: '01884267928',
+    bKash: BKASH_SEND_MONEY_NUMBER,
     Nagad: '',
-    Rocket: '01977-331144',
-    Upay: '01666-774420',
+    Rocket: '',
+    Upay: '',
   },
   nagadEnabled = false,
   minDeposit = 100,
@@ -164,12 +179,14 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
 }) => {
   const AGENT_NUMBERS: Record<WalletTransaction['channel'], string> = {
     ...paymentNumbers,
-    USDT: 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE',
+    bKash: paymentNumbers.bKash || BKASH_SEND_MONEY_NUMBER,
+    USDT: '',
     Voucher: 'SYSTEM',
     Bonus: 'SYSTEM',
   };
   const [tab, setTab] = useState<AuthModalTab>(initialTab);
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [phone] = useState('01700000000');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -177,6 +194,7 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [submitting, setSubmitting] = useState<'none' | 'email' | 'google' | 'reset'>('none');
   const [depositAmount, setDepositAmount] = useState(minDeposit);
   const [withdrawAmount, setWithdrawAmount] = useState(minWithdraw);
   const [channel, setChannel] = useState<WalletTransaction['channel']>('bKash');
@@ -203,19 +221,21 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
   const bonusTotal = bonus3 + bonus9;
 
   const canRegisterSubmit =
-    username.trim().length >= 3 &&
-    password.trim().length >= 4 &&
+    email.trim().includes('@') &&
+    password.length >= 6 &&
     confirmPassword === password &&
     acceptTerms;
 
-  const createDemoUser = (displayName: string, pwd: string): UserSession => {
+  const buildSessionFromFirebase = (displayName: string, userEmail: string): UserSession => {
     const codeSuffix = Math.floor(10000 + Math.random() * 89999);
+    const resolvedName = displayName.trim() || userEmail.split('@')[0] || 'Player';
     return {
-      username: displayName,
+      username: resolvedName,
       phone,
       balance: 0,
       bonusClaimed: 0,
-      password: pwd || '123456',
+      // Never persist real Firebase passwords in client state or localStorage
+      password: '',
       referralCode: `SUL${codeSuffix}`,
       vouchersClaimed: [],
       turnoverRequired: 0,
@@ -227,9 +247,9 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
           titleBn: 'SUL777 অ্যাকাউন্টে স্বাগতম!',
           titleEn: 'Welcome to SUL777!',
           bodyBn:
-            'আপনার নিবন্ধন সফল হয়েছে। এখন আমানত, ৩,৮৮৮৳ স্বাগতম বোনাস, রেফারেল এবং সকল প্রোফাইল সুবিধা ব্যবহার করতে পারবেন।',
+            'আপনার Firebase অ্যাকাউন্ট সংযুক্ত হয়েছে। আপনার ডেমো ক্রেডিট ও গেম হিস্ট্রি এখন নিরাপদে সিঙ্ক থাকবে।',
           bodyEn:
-            'Your registration is complete. You now have full access to Deposit, Welcome Bonus, Referral, and Member Center.',
+            'Your Firebase account is connected. Your demo credits and game history are now securely synced.',
           createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           read: false,
         },
@@ -237,24 +257,35 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
     };
   };
 
-  const handleAuthSubmit = (e: React.FormEvent) => {
+  const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting !== 'none') return;
     setErrorMsg('');
     setFeedback('');
 
-    const cleanName = username.trim();
-    if (!cleanName) {
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
       setErrorMsg(
-        language === 'bn' ? 'ব্যবহারকারী নাম লিখুন।' : 'Please enter your username.'
+        language === 'bn'
+          ? 'সঠিক Gmail বা ইমেইল ঠিকানা লিখুন।'
+          : 'Please enter a valid Gmail or email address.'
       );
       return;
     }
-    if (!password.trim()) {
+    if (!password) {
       setErrorMsg(language === 'bn' ? 'পাসওয়ার্ড লিখুন।' : 'Please enter your password.');
       return;
     }
 
     if (tab === 'register') {
+      if (password.length < 6) {
+        setErrorMsg(
+          language === 'bn'
+            ? 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
+            : 'Password must be at least 6 characters long.'
+        );
+        return;
+      }
       if (password !== confirmPassword) {
         setErrorMsg(
           language === 'bn'
@@ -273,27 +304,109 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
       }
     }
 
-    const nextUser = createDemoUser(cleanName, password);
-    onLoginSuccess(nextUser);
-    setFeedback(
-      language === 'bn'
-        ? `স্বাগতম ${cleanName}! আপনার SUL777 অ্যাকাউন্ট এখন সক্রিয়।`
-        : `Welcome ${cleanName}! Your SUL777 account is now active.`
-    );
+    setSubmitting('email');
+    try {
+      if (tab === 'register') {
+        const { user, verificationSent } = await registerRoyalSpinEmail(
+          cleanEmail,
+          password,
+          username.trim()
+        );
+        setPassword('');
+        setConfirmPassword('');
+        const nextUser = buildSessionFromFirebase(
+          user.displayName || username.trim(),
+          user.email || cleanEmail
+        );
+        setFeedback(
+          verificationSent
+            ? language === 'bn'
+              ? `স্বাগতম ${nextUser.username}! অ্যাকাউন্ট তৈরি হয়েছে এবং ভেরিফিকেশন ইমেইল পাঠানো হয়েছে।`
+              : `Welcome ${nextUser.username}! Account created and verification email sent.`
+            : language === 'bn'
+            ? `স্বাগতম ${nextUser.username}! আপনার অ্যাকাউন্ট এখন সক্রিয়।`
+            : `Welcome ${nextUser.username}! Your account is now active.`
+        );
+        onLoginSuccess(nextUser);
+      } else {
+        const user = await signInRoyalSpinEmail(cleanEmail, password);
+        setPassword('');
+        const nextUser = buildSessionFromFirebase(
+          user.displayName || '',
+          user.email || cleanEmail
+        );
+        setFeedback(
+          language === 'bn'
+            ? `স্বাগতম ${nextUser.username}! সফলভাবে লগইন হয়েছে।`
+            : `Welcome back ${nextUser.username}! Signed in successfully.`
+        );
+        onLoginSuccess(nextUser);
+      }
+    } catch (err) {
+      setErrorMsg(mapFirebaseAuthError(err, language));
+    } finally {
+      setSubmitting('none');
+    }
   };
 
-  const handleSocialLogin = (provider: 'Google' | 'Telegram') => {
+  const handleForgotPassword = async () => {
+    if (submitting !== 'none') return;
     setErrorMsg('');
-    const nextUser = createDemoUser(
-      provider === 'Google' ? 'SulPlayer_G' : 'SulPlayer_TG',
-      '123456'
-    );
-    onLoginSuccess(nextUser);
-    setFeedback(
-      language === 'bn'
-        ? `${provider} দিয়ে সফলভাবে প্রবেশ সম্পন্ন হয়েছে!`
-        : `Signed in successfully with ${provider}!`
-    );
+    setFeedback('');
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setErrorMsg(
+        language === 'bn'
+          ? 'পাসওয়ার্ড রিসেট করতে আগে আপনার Gmail/ইমেইল ঠিকানা লিখুন।'
+          : 'Enter your Gmail or email address first to reset your password.'
+      );
+      return;
+    }
+    setSubmitting('reset');
+    try {
+      await sendRoyalSpinPasswordReset(cleanEmail);
+      setFeedback(
+        language === 'bn'
+          ? 'পাসওয়ার্ড রিসেট লিংক আপনার ইমেইলে পাঠানো হয়েছে।'
+          : 'A password reset link has been sent to your email.'
+      );
+    } catch (err) {
+      setErrorMsg(mapFirebaseAuthError(err, language));
+    } finally {
+      setSubmitting('none');
+    }
+  };
+
+  const handleSocialLogin = async (provider: 'Google' | 'Telegram') => {
+    if (submitting !== 'none') return;
+    setErrorMsg('');
+    setFeedback('');
+    if (provider === 'Telegram') {
+      setErrorMsg(
+        language === 'bn'
+          ? 'টেলিগ্রাম লগইন এখনো চালু নেই। অনুগ্রহ করে Google অথবা Gmail ও পাসওয়ার্ড ব্যবহার করুন।'
+          : 'Telegram sign-in is not configured yet. Please use Google or Gmail & password.'
+      );
+      return;
+    }
+    setSubmitting('google');
+    try {
+      const user = await signInRoyalSpinGoogle();
+      const nextUser = buildSessionFromFirebase(
+        user.displayName || 'Player',
+        user.email || 'player@gmail.com'
+      );
+      setFeedback(
+        language === 'bn'
+          ? 'Google দিয়ে সফলভাবে প্রবেশ সম্পন্ন হয়েছে!'
+          : 'Signed in successfully with Google!'
+      );
+      onLoginSuccess(nextUser);
+    } catch (err) {
+      setErrorMsg(mapFirebaseAuthError(err, language));
+    } finally {
+      setSubmitting('none');
+    }
   };
 
   const handleCopyAgent = () => {
@@ -305,30 +418,49 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
     window.setTimeout(() => setCopiedAgent(false), 1800);
   };
 
-  const handleDepositSubmit = (e: React.FormEvent) => {
+  const handleDepositSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (depositAmount < minDeposit) {
-      setFeedback(
-        language === 'bn'
-          ? `সর্বনিম্ন আমানত ${minDeposit} টাকা।`
-          : `Minimum deposit is ৳${minDeposit}.`
-      );
+    setFeedback('');
+    setErrorMsg('');
+    const check = validateBkashDepositInput({
+      amount: depositAmount,
+      bonus: bonusTotal,
+      trxId,
+      minDeposit,
+    });
+    if (!check.ok) {
+      setErrorMsg(language === 'bn' ? check.errorBn : check.errorEn);
       return;
     }
-    const finalTrx = trxId.trim() || `TXN${Math.floor(100000 + Math.random() * 899999)}`;
-    onDepositSuccess(depositAmount, bonusTotal, channel, finalTrx);
-    setTrxId('');
-    setFeedback(
-      language === 'bn'
-        ? `${channel}-এ ৳${depositAmount} + বোনাস (৳${bonusTotal}) অনুরোধ সম্পন্ন হয়েছে!`
-        : `Submitted ৳${depositAmount} + bonus (৳${bonusTotal}) via ${channel}!`
-    );
+    setSubmitting('email');
+    try {
+      const result = await onDepositSuccess(depositAmount, check.bonus, 'bKash', check.trxId);
+      if (result && result.ok === false) {
+        setErrorMsg(
+          result.error ||
+            (language === 'bn'
+              ? 'অনুরোধ পাঠানো যায়নি। আবার চেষ্টা করুন।'
+              : 'Could not submit request. Please try again.')
+        );
+        return;
+      }
+      setTrxId('');
+      setFeedback(
+        language === 'bn'
+          ? `বিকাশ সেন্ড মানি (৳${depositAmount}) অনুরোধ পেন্ডিং আছে! TrxID: ${check.trxId}। এডমিন অ্যাপ্রুভ করলে ব্যালেন্স ওয়ালেটে যুক্ত হবে।`
+          : `Submitted bKash Send Money request (৳${depositAmount}, TrxID: ${check.trxId}). Status: Pending admin approval.`
+      );
+    } finally {
+      setSubmitting('none');
+    }
   };
 
   const handleWithdrawSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setFeedback('');
+    setErrorMsg('');
     if (withdrawAmount < minWithdraw) {
-      setFeedback(
+      setErrorMsg(
         language === 'bn'
           ? `সর্বনিম্ন উত্তোলন ${minWithdraw} টাকা।`
           : `Minimum withdrawal is ৳${minWithdraw}.`
@@ -336,14 +468,14 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
       return;
     }
     if (withdrawAmount > balance) {
-      setFeedback(language === 'bn' ? 'পর্যাপ্ত ব্যালেন্স নেই!' : 'Insufficient balance!');
+      setErrorMsg(language === 'bn' ? 'পর্যাপ্ত ব্যালেন্স নেই!' : 'Insufficient balance!');
       return;
     }
-    onWithdrawSuccess(withdrawAmount, channel, withdrawAccount.trim() || '01700000000');
+    onWithdrawSuccess(withdrawAmount, 'bKash', withdrawAccount.trim() || '01700000000');
     setFeedback(
       language === 'bn'
-        ? `${channel} (${withdrawAccount})-এ ৳${withdrawAmount} উত্তোলন অনুরোধ সম্পন্ন হয়েছে!`
-        : `Withdrawal of ৳${withdrawAmount} to ${channel} (${withdrawAccount}) submitted!`
+        ? `bKash (${withdrawAccount})-এ ৳${withdrawAmount} উত্তোলন অনুরোধ পাঠানো হয়েছে!`
+        : `Withdrawal of ৳${withdrawAmount} to bKash (${withdrawAccount}) submitted!`
     );
   };
 
@@ -451,19 +583,42 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
 
               {/* Form */}
               <form onSubmit={handleAuthSubmit} className="space-y-4">
-                {/* Username Pill */}
+                {/* Display Name Pill (Register Only, optional) */}
+                {isRegister && (
+                  <div className="relative flex items-center h-12 rounded-full bg-[#4A4E4E]/95 border border-white/10 px-4 focus-within:border-[#FFE600]/80 transition-colors shadow-inner">
+                    <User className="w-5 h-5 text-[#FFE600] fill-[#FFE600] shrink-0" />
+                    <input
+                      type="text"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      autoComplete="name"
+                      placeholder={
+                        language === 'bn' ? 'আপনার নাম (ঐচ্ছিক)' : 'Display name (optional)'
+                      }
+                      aria-label={language === 'bn' ? 'আপনার নাম' : 'Display name'}
+                      className="w-full h-full bg-transparent pl-2.5 pr-2 text-sm sm:text-[15px] text-white placeholder:text-white/55 focus:outline-none"
+                    />
+                  </div>
+                )}
+
+                {/* Gmail / Email Pill */}
                 <div className="relative flex items-center h-12 rounded-full bg-[#4A4E4E]/95 border border-white/10 px-4 focus-within:border-[#FFE600]/80 transition-colors shadow-inner">
-                  <User className="w-5 h-5 text-[#FFE600] fill-[#FFE600] shrink-0" />
+                  <Mail className="w-5 h-5 text-[#FFE600] shrink-0" />
                   {isRegister && (
                     <span className="ml-1.5 text-[#FF84A6] font-bold text-sm leading-none">*</span>
                   )}
                   <input
-                    type="text"
+                    type="email"
                     required
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder={language === 'bn' ? 'ব্যবহারকারী নাম' : 'Username'}
-                    aria-label={language === 'bn' ? 'ব্যবহারকারী নাম' : 'Username'}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
+                    placeholder={
+                      language === 'bn'
+                        ? 'Gmail / ইমেইল ঠিকানা'
+                        : 'Gmail / Email address'
+                    }
+                    aria-label={language === 'bn' ? 'Gmail বা ইমেইল ঠিকানা' : 'Gmail or email'}
                     className="w-full h-full bg-transparent pl-2.5 pr-2 text-sm sm:text-[15px] text-white placeholder:text-white/55 focus:outline-none"
                   />
                 </div>
@@ -477,9 +632,19 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
+                    minLength={isRegister ? 6 : 1}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder={language === 'bn' ? 'পাসওয়ার্ড' : 'Password'}
+                    autoComplete={isRegister ? 'new-password' : 'current-password'}
+                    placeholder={
+                      isRegister
+                        ? language === 'bn'
+                          ? 'পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)'
+                          : 'Password (min 6 chars)'
+                        : language === 'bn'
+                        ? 'পাসওয়ার্ড'
+                        : 'Password'
+                    }
                     aria-label={language === 'bn' ? 'পাসওয়ার্ড' : 'Password'}
                     className="w-full h-full bg-transparent pl-2.5 pr-8 text-sm sm:text-[15px] text-white placeholder:text-white/55 focus:outline-none"
                   />
@@ -568,16 +733,17 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
-                        setFeedback(
-                          language === 'bn'
-                            ? 'পাসওয়ার্ড রিসেটের জন্য ২৪/৭ লাইভ সাপোর্টে যোগাযোগ করুন।'
-                            : 'Contact 24/7 Live Support to reset your password.'
-                        )
-                      }
-                      className="text-sm font-semibold text-[#FFE600] hover:underline"
+                      disabled={submitting !== 'none'}
+                      onClick={() => void handleForgotPassword()}
+                      className="text-sm font-semibold text-[#FFE600] hover:underline disabled:opacity-60"
                     >
-                      {language === 'bn' ? 'পাসওয়ার্ড ভুলে গেছেন' : 'Forgot password?'}
+                      {submitting === 'reset'
+                        ? language === 'bn'
+                          ? 'পাঠানো হচ্ছে...'
+                          : 'Sending...'
+                        : language === 'bn'
+                        ? 'পাসওয়ার্ড ভুলে গেছেন'
+                        : 'Forgot password?'}
                     </button>
                   </div>
                 )}
@@ -598,19 +764,23 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
                 {/* Primary Pill Submit Button */}
                 <button
                   type="submit"
-                  className={`w-full h-12 rounded-full font-extrabold text-lg tracking-wide transition-all shadow-lg active:scale-[0.98] ${
+                  disabled={submitting !== 'none'}
+                  className={`w-full h-12 rounded-full font-extrabold text-lg tracking-wide transition-all shadow-lg active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-70 ${
                     isRegister && !canRegisterSubmit
                       ? 'bg-[#868E8C] text-[#1F2423]/80 shadow-none'
                       : 'bg-gradient-to-b from-[#FFF59D] via-[#F2CE22] to-[#C89606] text-[#1A1A1A] border border-[#FFF8C4]/80 hover:brightness-105'
                   }`}
                 >
-                  {isRegister
-                    ? language === 'bn'
-                      ? 'নিবন্ধন'
-                      : 'Register'
-                    : language === 'bn'
-                    ? 'লগইন'
-                    : 'Login'}
+                  {submitting === 'email' && <Loader2 className="w-5 h-5 animate-spin" />}
+                  <span>
+                    {isRegister
+                      ? language === 'bn'
+                        ? 'নিবন্ধন'
+                        : 'Register'
+                      : language === 'bn'
+                      ? 'লগইন'
+                      : 'Login'}
+                  </span>
                 </button>
               </form>
 
@@ -627,17 +797,23 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
               <div className="flex items-center justify-center gap-6 mb-5">
                 <button
                   type="button"
-                  onClick={() => handleSocialLogin('Google')}
+                  disabled={submitting !== 'none'}
+                  onClick={() => void handleSocialLogin('Google')}
                   aria-label={language === 'bn' ? 'Google দিয়ে লগইন' : 'Continue with Google'}
-                  className="w-11 h-11 rounded-full bg-white shadow-md hover:scale-105 active:scale-95 transition-transform flex items-center justify-center"
+                  className="w-11 h-11 rounded-full bg-white shadow-md hover:scale-105 active:scale-95 transition-transform flex items-center justify-center disabled:opacity-60"
                 >
-                  <GoogleCircleSvg />
+                  {submitting === 'google' ? (
+                    <Loader2 className="w-5 h-5 animate-spin text-slate-700" />
+                  ) : (
+                    <GoogleCircleSvg />
+                  )}
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleSocialLogin('Telegram')}
+                  disabled={submitting !== 'none'}
+                  onClick={() => void handleSocialLogin('Telegram')}
                   aria-label={language === 'bn' ? 'Telegram দিয়ে লগইন' : 'Continue with Telegram'}
-                  className="w-11 h-11 rounded-full bg-[#24A1DE] shadow-md hover:scale-105 active:scale-95 transition-transform flex items-center justify-center pr-0.5"
+                  className="w-11 h-11 rounded-full bg-[#24A1DE]/80 shadow-md hover:scale-105 active:scale-95 transition-transform flex items-center justify-center pr-0.5 disabled:opacity-60"
                 >
                   <TelegramPlaneSvg />
                 </button>
@@ -783,38 +959,61 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
               </div>
             </div>
           ) : tab === 'deposit' ? (
-            <form onSubmit={handleDepositSubmit} className="space-y-3.5">
+            <form onSubmit={(e) => void handleDepositSubmit(e)} className="space-y-3.5">
               <div className="grid grid-cols-4 gap-2">
-                {(['bKash', 'Nagad', 'Rocket', 'Upay'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setChannel(m)}
-                    className={`py-2 px-1 rounded-lg border text-xs font-bold flex flex-col items-center gap-1 ${
-                      channel === m
-                        ? 'bg-emerald-50 border-[#2D8B64] text-[#0D7A4C]'
-                        : 'border-slate-200 text-slate-700'
-                    }`}
-                  >
-                    {m === 'bKash' && <BkashLogoSvg className="w-6 h-6" />}
-                    {m === 'Nagad' && <NagadLogoSvg className="w-6 h-6" />}
-                    <span>{m}</span>
-                  </button>
-                ))}
+                {(['bKash', 'Nagad', 'Rocket', 'Upay'] as const).map((m) => {
+                  const enabled = isWithdrawChannelEnabled(m);
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      disabled={!enabled}
+                      aria-disabled={!enabled}
+                      onClick={() => {
+                        if (!enabled) return;
+                        setChannel(m);
+                      }}
+                      className={`py-2 px-1 rounded-lg border text-xs font-bold flex flex-col items-center gap-1 ${
+                        !enabled
+                          ? 'border-slate-200 bg-slate-100 text-slate-400 opacity-60 grayscale cursor-not-allowed'
+                          : 'bg-pink-50 border-[#E2136E] text-[#9D174D]'
+                      }`}
+                    >
+                      {m === 'bKash' && <BkashLogoSvg className="w-6 h-6" />}
+                      {m === 'Nagad' && <NagadLogoSvg className="w-6 h-6" />}
+                      <span>{m}</span>
+                      {!enabled && (
+                        <span className="text-[9px] font-semibold">
+                          {language === 'bn' ? 'বন্ধ' : 'Closed'}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
-              <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                <span className="font-mono font-bold text-[#0D7A4C]">
-                  {AGENT_NUMBERS[channel] || '—'}
-                </span>
+              <div className="rounded-xl bg-[#FDF2F8] border border-[#E2136E]/30 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <div className="text-[10px] font-semibold text-[#9D174D]">
+                    {language === 'bn' ? 'বিকাশ সেন্ড মানি নম্বর:' : 'bKash Send Money:'}
+                  </div>
+                  <span className="font-mono font-bold text-[#111827] text-sm">
+                    {AGENT_NUMBERS.bKash}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={handleCopyAgent}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#2D8B64] text-white font-semibold flex items-center gap-1"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#E2136E] text-white font-semibold flex items-center gap-1"
                 >
                   {copiedAgent ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{language === 'bn' ? 'কপি' : 'Copy'}</span>
                 </button>
               </div>
+              <p className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                {language === 'bn'
+                  ? 'বাকি সব পেমেন্ট অপশন আপাতত বন্ধ। TrxID সাবমিট দিলে পেন্ডিং দেখাবে ও এডমিন অ্যাপ্রুভ করলে ব্যালেন্স যুক্ত হবে।'
+                  : 'Other options are closed. Requests stay Pending until admin approves.'}
+              </p>
               <input
                 type="number"
                 min={minDeposit}
@@ -825,35 +1024,53 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
               />
               <input
                 type="text"
+                required
                 value={trxId}
-                onChange={(e) => setTrxId(e.target.value)}
-                placeholder="TrxID (e.g. 9K4X7M2P)"
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono"
+                onChange={(e) => {
+                  setTrxId(e.target.value.toUpperCase());
+                  setErrorMsg('');
+                }}
+                placeholder={language === 'bn' ? 'সঠিক TrxID লিখুন (e.g. 9K4X7M2P)' : 'TrxID (e.g. 9K4X7M2P)'}
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono uppercase"
               />
               <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-[#2D8B64] hover:bg-[#237150] text-white font-bold text-sm"
+                disabled={submitting !== 'none'}
+                className="w-full py-3 rounded-xl bg-[#2D8B64] hover:bg-[#237150] disabled:opacity-60 text-white font-bold text-sm"
               >
-                {language === 'bn' ? 'জমা নিশ্চিত করুন' : 'Confirm Deposit'}
+                {language === 'bn' ? 'অনুরোধ সাবমিট করুন (পেন্ডিং)' : 'Submit Request (Pending)'}
               </button>
             </form>
           ) : tab === 'withdraw' ? (
             <form onSubmit={handleWithdrawSubmit} className="space-y-3.5">
               <div className="grid grid-cols-4 gap-2">
-                {(['bKash', 'Nagad', 'Rocket', 'Upay'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setChannel(m)}
-                    className={`py-2 px-1 rounded-lg border text-xs font-bold ${
-                      channel === m
-                        ? 'bg-emerald-50 border-[#2D8B64] text-[#0D7A4C]'
-                        : 'border-slate-200 text-slate-700'
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))}
+                {(['bKash', 'Nagad', 'Rocket', 'Upay'] as const).map((m) => {
+                  const enabled = isWithdrawChannelEnabled(m);
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      disabled={!enabled}
+                      aria-disabled={!enabled}
+                      onClick={() => {
+                        if (!enabled) return;
+                        setChannel(m);
+                      }}
+                      className={`py-2 px-1 rounded-lg border text-xs font-bold ${
+                        !enabled
+                          ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                          : 'bg-pink-50 border-[#E2136E] text-[#9D174D]'
+                      }`}
+                    >
+                      <div>{m}</div>
+                      {!enabled && (
+                        <div className="text-[9px] font-semibold">
+                          {language === 'bn' ? 'বন্ধ' : 'Closed'}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
               <input
                 type="tel"
@@ -908,6 +1125,12 @@ export const AuthWalletModal: React.FC<AuthWalletModalProps> = ({
                   </div>
                 ))
               )}
+            </div>
+          )}
+
+          {errorMsg && (
+            <div className="mt-4 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
+              {errorMsg}
             </div>
           )}
 
